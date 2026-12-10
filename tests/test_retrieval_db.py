@@ -28,7 +28,7 @@ def test_migration_0003_columns_and_indexes_exist() -> None:
     try:
         with engine.connect() as conn:
             rev = conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-            assert rev == "0003_embeddings_and_hybrid"
+            assert rev in ("0003_embeddings_and_hybrid", "0004_knowledge_graph_reports")
 
             cols = {
                 row[0]

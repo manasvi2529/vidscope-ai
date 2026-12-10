@@ -258,6 +258,23 @@ class FakeContradictionDetector:
         )
 
 
+def _empty_kg_repo_cls():
+    class _EmptyKGRepo:
+        def __init__(self, session_factory=None) -> None:
+            pass
+
+        def get_checkpoint_stats(self, workspace_id: str, *, video_id=None):
+            return {"total_segments": 0, "completed_segments": 0, "failed_segments": 0, "pending_segments": 0}
+
+        def search_nodes(self, **kwargs):
+            return []
+
+        def list_reports(self, **kwargs):
+            return []
+
+    return _EmptyKGRepo
+
+
 def test_streamlit_research_tab_ask_compare_contradictions_and_review_state(monkeypatch) -> None:
     import streamlit as st
 
@@ -269,6 +286,8 @@ def test_streamlit_research_tab_ask_compare_contradictions_and_review_state(monk
     monkeypatch.setattr("vidscope.db.session.create_db_engine", lambda settings=None, **kwargs: object())
     monkeypatch.setattr("vidscope.db.session.create_session_factory", lambda engine=None, **kwargs: lambda: None)
     monkeypatch.setattr("vidscope.db.repository.VideoRepository", MockResearchRepository)
+    monkeypatch.setattr("vidscope.ui.knowledge_graph_view.KnowledgeGraphRepository", _empty_kg_repo_cls())
+    monkeypatch.setattr("vidscope.ui.reports_view.KnowledgeGraphRepository", _empty_kg_repo_cls())
     monkeypatch.setattr(
         "vidscope.ui.research_view._build_services",
         lambda **kwargs: (FakeAnswerEngine(), FakeComparisonService(), FakeContradictionDetector()),
@@ -349,6 +368,8 @@ def test_streamlit_research_tab_renders_actionable_quota_failure_with_preserved_
     monkeypatch.setattr("vidscope.db.session.create_db_engine", lambda settings=None, **kwargs: object())
     monkeypatch.setattr("vidscope.db.session.create_session_factory", lambda engine=None, **kwargs: lambda: None)
     monkeypatch.setattr("vidscope.db.repository.VideoRepository", MockResearchRepository)
+    monkeypatch.setattr("vidscope.ui.knowledge_graph_view.KnowledgeGraphRepository", _empty_kg_repo_cls())
+    monkeypatch.setattr("vidscope.ui.reports_view.KnowledgeGraphRepository", _empty_kg_repo_cls())
     monkeypatch.setattr(
         "vidscope.ui.research_view._build_services",
         lambda **kwargs: (QuotaFailedAnswerEngine(), FakeComparisonService(), FakeContradictionDetector()),

@@ -85,6 +85,20 @@ class Settings(BaseSettings):
         default=0.74, ge=0.0, le=1.0, alias="SUFFICIENCY_STRONG_SEMANTIC_SCORE"
     )
 
+    # Day 4: Knowledge Graph & Research Reports
+    kg_extraction_batch_segments: int = Field(
+        default=12, ge=1, le=30, alias="KG_EXTRACTION_BATCH_SEGMENTS"
+    )
+    kg_max_segments_per_run: int = Field(
+        default=48, ge=1, le=500, alias="KG_MAX_SEGMENTS_PER_RUN"
+    )
+    kg_max_traversal_depth: int = Field(
+        default=3, ge=1, le=5, alias="KG_MAX_TRAVERSAL_DEPTH"
+    )
+    report_max_evidence_segments: int = Field(
+        default=16, ge=2, le=40, alias="REPORT_MAX_EVIDENCE_SEGMENTS"
+    )
+
     @property
     def preferred_language_list(self) -> tuple[str, ...]:
         """Return ordered tuple of non-empty preferred language codes."""

@@ -99,3 +99,7 @@ class GenerationSchemaError(GenerationError):
 
 class CitationValidationError(VidScopeError):
     """Raised when a citation references an unknown, mismatched, or cross-workspace source."""
+
+
+class KnowledgeGraphError(VidScopeError):
+    """Raised when knowledge extraction, resolution, or graph querying fails."""
