@@ -22,6 +22,7 @@ from vidscope.ui.ingestion_view import (
     render_youtube_ingestion_tab,
 )
 from vidscope.ui.library_view import render_library_tab
+from vidscope.ui.research_view import render_research_tab
 from vidscope.ui.search_view import render_search_tab
 
 
@@ -85,12 +86,13 @@ def main() -> None:
 
     pipeline = IngestionPipeline(repository=repository, settings=settings)
 
-    tab_url, tab_upload, tab_search, tab_library = st.tabs(
+    tab_url, tab_upload, tab_search, tab_library, tab_research = st.tabs(
         [
             "YouTube URL Ingestion",
             "Transcript Upload Fallback",
             "Search Evidence",
             "Ingested Library",
+            "Research Intelligence",
         ]
     )
     with tab_url:
@@ -103,6 +105,10 @@ def main() -> None:
         )
     with tab_library:
         render_library_tab(repository)
+    with tab_research:
+        render_research_tab(
+            repository=repository, session_factory=session_factory, settings=settings
+        )
 
 
 if __name__ == "__main__":

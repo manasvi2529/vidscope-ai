@@ -64,6 +64,27 @@ class Settings(BaseSettings):
         default=10, ge=1, le=100, alias="SEARCH_DEFAULT_LIMIT"
     )
 
+    # Day 3: Evidence-Grounded Q&A, Sufficiency & Multi-Video Intelligence
+    gemini_generation_model: str = Field(
+        default="gemini-3.5-flash", alias="GEMINI_GENERATION_MODEL"
+    )
+    qa_temperature: float = Field(default=0.0, ge=0.0, le=1.0, alias="QA_TEMPERATURE")
+    qa_max_evidence_segments: int = Field(
+        default=12, ge=1, le=30, alias="QA_MAX_EVIDENCE_SEGMENTS"
+    )
+    qa_max_context_chars: int = Field(
+        default=12000, ge=1000, le=50000, alias="QA_MAX_CONTEXT_CHARS"
+    )
+    sufficiency_min_semantic_score: float = Field(
+        default=0.64, ge=0.0, le=1.0, alias="SUFFICIENCY_MIN_SEMANTIC_SCORE"
+    )
+    sufficiency_moderate_semantic_score: float = Field(
+        default=0.68, ge=0.0, le=1.0, alias="SUFFICIENCY_MODERATE_SEMANTIC_SCORE"
+    )
+    sufficiency_strong_semantic_score: float = Field(
+        default=0.74, ge=0.0, le=1.0, alias="SUFFICIENCY_STRONG_SEMANTIC_SCORE"
+    )
+
     @property
     def preferred_language_list(self) -> tuple[str, ...]:
         """Return ordered tuple of non-empty preferred language codes."""

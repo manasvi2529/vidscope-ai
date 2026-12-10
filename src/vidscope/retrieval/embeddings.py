@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import math
-import re
 from collections.abc import Sequence
 from typing import Any
 
@@ -11,7 +10,7 @@ import httpx
 from google import genai
 from google.genai import errors as genai_errors
 from google.genai import types as genai_types
-from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_exponential
+from tenacity import retry, retry_if_exception_type, stop_after_attempt
 
 from vidscope.core.config import Settings, get_settings
 from vidscope.core.exceptions import (
@@ -21,6 +20,12 @@ from vidscope.core.exceptions import (
     EmbeddingValidationError,
     sanitize_error_message,
 )
+from vidscope.core.gemini_retry import (
+    RetryableGeminiError,
+    extract_retry_after,
+    is_hard_quota_exhaustion,
+    wait_for_gemini_retry,
+)
 from vidscope.core.logging import get_logger
 from vidscope.retrieval.models import EmbeddingBatchResult
 
@@ -29,40 +34,6 @@ logger = get_logger("retrieval.embeddings")
 _MAX_GEMINI_EMBED_BATCH = 100
 _DOCUMENT_TASK_TYPE = "RETRIEVAL_DOCUMENT"
 _QUERY_TASK_TYPE = "RETRIEVAL_QUERY"
-_RETRY_AFTER_RE = re.compile(r"retry in (\d+(?:\.\d+)?)s", re.IGNORECASE)
-
-
-class _RetryableEmbeddingError(Exception):
-    """Internal marker for transient API/network failures eligible for retry."""
-
-    def __init__(
-        self,
-        message: str,
-        *,
-        rate_limited: bool = False,
-        retry_after_sec: float | None = None,
-    ) -> None:
-        super().__init__(message)
-        self.rate_limited = rate_limited
-        self.retry_after_sec = retry_after_sec
-
-
-def _extract_retry_after(message: str) -> float | None:
-    match = _RETRY_AFTER_RE.search(message)
-    if not match:
-        return None
-    try:
-        return float(match.group(1))
-    except ValueError:
-        return None
-
-
-def _wait_for_retry(retry_state: Any) -> float:
-    """Honor server-provided retry delay for RPM throttles, else exponential backoff."""
-    exc = retry_state.outcome.exception() if retry_state.outcome else None
-    if isinstance(exc, _RetryableEmbeddingError) and exc.retry_after_sec is not None:
-        return min(65.0, max(0.5, exc.retry_after_sec + 1.0))
-    return float(wait_exponential(multiplier=1.0, min=1.0, max=8.0)(retry_state))
 
 
 def l2_normalize_and_validate(
@@ -86,34 +57,6 @@ def l2_normalize_and_validate(
         raise EmbeddingValidationError("Embedding vector has zero or invalid L2 norm.")
 
     return [v / norm for v in floats]
-
-
-def _is_hard_quota_exhaustion(message: str) -> bool:
-    lowered = message.lower()
-    if "limit: 0" in lowered:
-        return True
-    is_per_minute = any(
-        rpm_marker in lowered
-        for rpm_marker in (
-            "per minute",
-            "requests per minute",
-            "tokens per minute",
-            "please retry in",
-        )
-    )
-    if is_per_minute:
-        return False
-    return any(
-        marker in lowered
-        for marker in (
-            "daily",
-            "per day",
-            "per_day",
-            "exceeded your current quota",
-            "quota exceeded",
-            "billing",
-        )
-    )
 
 
 class GeminiEmbeddingService:
@@ -160,8 +103,8 @@ class GeminiEmbeddingService:
     @retry(
         reraise=True,
         stop=stop_after_attempt(4),
-        wait=_wait_for_retry,
-        retry=retry_if_exception_type(_RetryableEmbeddingError),
+        wait=wait_for_gemini_retry,
+        retry=retry_if_exception_type(RetryableGeminiError),
     )
     def _call_embed_content(
         self,
@@ -187,18 +130,18 @@ class GeminiEmbeddingService:
             safe_msg = self._sanitize(raw_msg)
 
             if code == 429 or str(status).upper() == "RESOURCE_EXHAUSTED":
-                if _is_hard_quota_exhaustion(safe_msg):
+                if is_hard_quota_exhaustion(safe_msg):
                     raise EmbeddingQuotaExhaustedError(
                         f"Gemini embedding quota exhausted: {safe_msg}",
                         hint="Check Google AI Studio / Cloud billing and quota limits before retrying.",
                     ) from exc
-                retry_delay = _extract_retry_after(safe_msg)
+                retry_delay = extract_retry_after(safe_msg)
                 logger.warning(
                     "Gemini embedding rate limit (429); retrying (delay=%ss): %s",
                     retry_delay,
                     safe_msg,
                 )
-                raise _RetryableEmbeddingError(
+                raise RetryableGeminiError(
                     f"Rate limited by Gemini embedding API (429): {safe_msg}",
                     rate_limited=True,
                     retry_after_sec=retry_delay,
@@ -210,7 +153,7 @@ class GeminiEmbeddingService:
                     code,
                     safe_msg,
                 )
-                raise _RetryableEmbeddingError(
+                raise RetryableGeminiError(
                     f"Gemini embedding server error ({code}): {safe_msg}"
                 ) from exc
 
@@ -220,7 +163,7 @@ class GeminiEmbeddingService:
         except (httpx.TimeoutException, httpx.TransportError, TimeoutError, ConnectionError) as exc:
             safe_msg = self._sanitize(str(exc))
             logger.warning("Transient network error calling Gemini embeddings: %s", safe_msg)
-            raise _RetryableEmbeddingError(
+            raise RetryableGeminiError(
                 f"Network error calling Gemini embedding API: {safe_msg}"
             ) from exc
         except EmbeddingError:
@@ -240,7 +183,7 @@ class GeminiEmbeddingService:
         """Call embedding API and normalize/validate returned vectors."""
         try:
             response = self._call_embed_content(texts, task_type=task_type)
-        except _RetryableEmbeddingError as exc:
+        except RetryableGeminiError as exc:
             if exc.rate_limited:
                 raise EmbeddingRateLimitError(
                     str(exc),

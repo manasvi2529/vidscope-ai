@@ -79,3 +79,23 @@ class EmbeddingQuotaExhaustedError(EmbeddingError):
 
 class SearchError(VidScopeError):
     """Raised when semantic, keyword, or hybrid retrieval fails."""
+
+
+class GenerationError(VidScopeError):
+    """Raised when Gemini structured generation fails."""
+
+
+class GenerationRateLimitError(GenerationError):
+    """Raised when Gemini generation hits transient rate limits (RPM/TPM)."""
+
+
+class GenerationQuotaExhaustedError(GenerationError):
+    """Raised when Gemini generation daily or account quota is exhausted."""
+
+
+class GenerationSchemaError(GenerationError):
+    """Raised when Gemini returns invalid JSON or fails schema validation."""
+
+
+class CitationValidationError(VidScopeError):
+    """Raised when a citation references an unknown, mismatched, or cross-workspace source."""
