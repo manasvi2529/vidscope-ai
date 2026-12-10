@@ -1,0 +1,637 @@
+{
+  "dataset_id": "vidscope_gold_v1",
+  "version": "1.0.0",
+  "description": "Manually verified retrieval and evidence-grounded Q&A benchmark grounded in actual Neon transcript segments (Chapters 1 and 2 of 3Blue1Brown Deep Learning, plus explicit pending placeholder for absent multi-creator contradictions).",
+  "created_at": "2026-12-10T21:00:00Z",
+  "examples": [
+    {
+      "example_id": "VG-01",
+      "question": "How many input neurons correspond to a 28x28 pixel image, and what numeric range represents grayscale pixel values?",
+      "category": "single_video_factual",
+      "difficulty": "easy",
+      "dataset_version": "1.0.0",
+      "selected_video_ids": [
+        "b9aa4058-dc6a-482b-9e16-62b0e9d985c9"
+      ],
+      "relevant_segment_ids": [
+        1772,
+        1773,
+        1774,
+        1778
+      ],
+      "relevance_grades": {
+        "1772": 2,
+        "1773": 1,
+        "1774": 2,
+        "1778": 1
+      },
+      "expected_answer_characteristics": {
+        "required_facts": [
+          "28x28 input image corresponds to 784 input neurons",
+          "Each neuron holds a grayscale value ranging from 0 (black pixels) to 1 (white pixels)",
+          "These 784 neurons form the first layer of the network"
+        ],
+        "forbidden_claims": [
+          "RGB 3-channel inputs",
+          "1024 input neurons"
+        ],
+        "notes": "Provenance: YouTube aircAruvnKk (video b9aa4058-dc6a-482b-9e16-62b0e9d985c9), segments 1772-1774 and 1778 (188.82s-221.86s)."
+      },
+      "expected_abstention": false,
+      "expected_citation_requirements": {
+        "min_citations": 1,
+        "required_video_ids": [
+          "b9aa4058-dc6a-482b-9e16-62b0e9d985c9"
+        ],
+        "required_citation_ids": [],
+        "allow_empty_when_abstained": true
+      },
+      "annotation_status": "verified_neon_evidence"
+    },
+    {
+      "example_id": "VG-02",
+      "question": "How many neurons are in the output layer of the digit-recognition network, and what does a neuron's activation represent there?",
+      "category": "single_video_factual",
+      "difficulty": "easy",
+      "dataset_version": "1.0.0",
+      "selected_video_ids": [
+        "b9aa4058-dc6a-482b-9e16-62b0e9d985c9"
+      ],
+      "relevant_segment_ids": [
+        1779,
+        1780,
+        1781,
+        1782
+      ],
+      "relevance_grades": {
+        "1779": 2,
+        "1780": 2,
+        "1781": 1,
+        "1782": 2
+      },
+      "expected_answer_characteristics": {
+        "required_facts": [
+          "The last layer has 10 neurons, each representing one digit",
+          "Each output neuron's activation is a number between 0 and 1 indicating how much the system thinks the image corresponds with that digit"
+        ],
+        "forbidden_claims": [
+          "26 output classes for alphabet letters",
+          "Unbounded negative probability logits directly displayed in output layer"
+        ],
+        "notes": "Provenance: YouTube aircAruvnKk (video b9aa4058-dc6a-482b-9e16-62b0e9d985c9), segments 1779-1782 (226.50s-242.12s)."
+      },
+      "expected_abstention": false,
+      "expected_citation_requirements": {
+        "min_citations": 1,
+        "required_video_ids": [
+          "b9aa4058-dc6a-482b-9e16-62b0e9d985c9"
+        ],
+        "required_citation_ids": [],
+        "allow_empty_when_abstained": true
+      },
+      "annotation_status": "verified_neon_evidence"
+    },
+    {
+      "example_id": "VG-03",
+      "question": "How accurately does the two-hidden-layer 16-neuron network classify unseen images, and what accuracy can be reached by tweaking the hidden layer structure?",
+      "category": "single_video_factual",
+      "difficulty": "medium",
+      "dataset_version": "1.0.0",
+      "selected_video_ids": [
+        "3eb1aaad-9435-45a5-8967-2b09083e7296"
+      ],
+      "relevant_segment_ids": [
+        2517,
+        2518,
+        2519,
+        2522,
+        2523
+      ],
+      "relevance_grades": {
+        "2517": 1,
+        "2518": 1,
+        "2519": 2,
+        "2522": 1,
+        "2523": 2
+      },
+      "expected_answer_characteristics": {
+        "required_facts": [
+          "The baseline network with two hidden layers of 16 neurons classifies about 96% of unseen images correctly",
+          "Playing with the hidden layer structure and making a couple tweaks brings accuracy up to 98%"
+        ],
+        "forbidden_claims": [
+          "100% unseen test accuracy",
+          "Convolutional ResNet achieving 99.9%"
+        ],
+        "notes": "Provenance: YouTube IHZwWFHWa-w (video 3eb1aaad-9435-45a5-8967-2b09083e7296), segments 2517-2523 (794.10s-821.76s)."
+      },
+      "expected_abstention": false,
+      "expected_citation_requirements": {
+        "min_citations": 1,
+        "required_video_ids": [
+          "3eb1aaad-9435-45a5-8967-2b09083e7296"
+        ],
+        "required_citation_ids": [],
+        "allow_empty_when_abstained": true
+      },
+      "annotation_status": "verified_neon_evidence"
+    },
+    {
+      "example_id": "VG-04",
+      "question": "Across Chapters 1 and 2, how many hidden layers and neurons per hidden layer were chosen for the demonstration network, and roughly how many total weights and biases does it contain?",
+      "category": "multi_video_factual",
+      "difficulty": "medium",
+      "dataset_version": "1.0.0",
+      "selected_video_ids": [
+        "b9aa4058-dc6a-482b-9e16-62b0e9d985c9",
+        "3eb1aaad-9435-45a5-8967-2b09083e7296"
+      ],
+      "relevant_segment_ids": [
+        1786,
+        1914,
+        2334,
+        2335
+      ],
+      "relevance_grades": {
+        "1786": 2,
+        "1914": 2,
+        "2334": 2,
+        "2335": 2
+      },
+      "expected_answer_characteristics": {
+        "required_facts": [
+          "Two hidden layers with 16 neurons each",
+          "Approximately 13,000 total adjustable weights and biases"
+        ],
+        "forbidden_claims": [
+          "Three hidden layers of 32 neurons",
+          "Millions of parameters in the demonstration MNIST network"
+        ],
+        "notes": "Provenance: Ch.1 aircAruvnKk segs 1786 (254.26s) & 1914 (738.34s); Ch.2 IHZwWFHWa-w segs 2334-2335 (69.48s-79.46s)."
+      },
+      "expected_abstention": false,
+      "expected_citation_requirements": {
+        "min_citations": 2,
+        "required_video_ids": [
+          "b9aa4058-dc6a-482b-9e16-62b0e9d985c9",
+          "3eb1aaad-9435-45a5-8967-2b09083e7296"
+        ],
+        "required_citation_ids": [],
+        "allow_empty_when_abstained": true
+      },
+      "annotation_status": "verified_neon_evidence"
+    },
+    {
+      "example_id": "VG-05",
+      "question": "How do Chapters 1 and 2 explain the role of a bias when computing a neuron's activation?",
+      "category": "cross_video_concept",
+      "difficulty": "medium",
+      "dataset_version": "1.0.0",
+      "selected_video_ids": [
+        "b9aa4058-dc6a-482b-9e16-62b0e9d985c9",
+        "3eb1aaad-9435-45a5-8967-2b09083e7296"
+      ],
+      "relevant_segment_ids": [
+        1894,
+        1895,
+        1896,
+        1897,
+        1898,
+        2331,
+        2365
+      ],
+      "relevance_grades": {
+        "1894": 1,
+        "1895": 2,
+        "1896": 1,
+        "1897": 1,
+        "1898": 2,
+        "2331": 2,
+        "2365": 2
+      },
+      "expected_answer_characteristics": {
+        "required_facts": [
+          "Bias is added to the weighted sum of previous-layer activations before applying the activation function",
+          "Bias indicates whether a neuron tends to be active or inactive (how high the weighted sum must be)"
+        ],
+        "forbidden_claims": [
+          "Bias multiplies neuron activations instead of shifting the weighted sum"
+        ],
+        "notes": "Provenance: Ch.1 segs 1894-1898 (662.28s-682.44s); Ch.2 segs 2331 (55.89s) & 2365 (194.24s)."
+      },
+      "expected_abstention": false,
+      "expected_citation_requirements": {
+        "min_citations": 2,
+        "required_video_ids": [
+          "b9aa4058-dc6a-482b-9e16-62b0e9d985c9",
+          "3eb1aaad-9435-45a5-8967-2b09083e7296"
+        ],
+        "required_citation_ids": [],
+        "allow_empty_when_abstained": true
+      },
+      "annotation_status": "verified_neon_evidence"
+    },
+    {
+      "example_id": "VG-06",
+      "question": "How do Chapters 1 and 2 connect and contrast biological neurons with artificial neurons?",
+      "category": "cross_video_concept",
+      "difficulty": "hard",
+      "dataset_version": "1.0.0",
+      "selected_video_ids": [
+        "b9aa4058-dc6a-482b-9e16-62b0e9d985c9",
+        "3eb1aaad-9435-45a5-8967-2b09083e7296"
+      ],
+      "relevant_segment_ids": [
+        1796,
+        1797,
+        1992,
+        2000,
+        2472,
+        2473,
+        2474
+      ],
+      "relevance_grades": {
+        "1796": 1,
+        "1797": 1,
+        "1992": 1,
+        "2000": 1,
+        "2472": 2,
+        "2473": 2,
+        "2474": 2
+      },
+      "expected_answer_characteristics": {
+        "required_facts": [
+          "Chapter 1 describes layer activations as loosely analogous to biological neurons firing and thresholding active versus inactive states",
+          "Chapter 2 contrasts this by explaining that artificial neurons use continuously ranging activations rather than binary active or inactive firing like biological neurons"
+        ],
+        "forbidden_claims": [
+          "Biological and artificial neurons have identical firing physics"
+        ],
+        "notes": "Provenance: Ch.1 segs 1796-1797 (289.14s-297.18s), 1992, 2000; Ch.2 segs 2472-2474 (609.26s-619.14s)."
+      },
+      "expected_abstention": false,
+      "expected_citation_requirements": {
+        "min_citations": 2,
+        "required_video_ids": [
+          "b9aa4058-dc6a-482b-9e16-62b0e9d985c9",
+          "3eb1aaad-9435-45a5-8967-2b09083e7296"
+        ],
+        "required_citation_ids": [],
+        "allow_empty_when_abstained": true
+      },
+      "annotation_status": "verified_neon_evidence"
+    },
+    {
+      "example_id": "VG-07",
+      "question": "How is the cost function defined for a single training example and aggregated over the full training set in Chapter 2?",
+      "category": "multi_segment_synthesis",
+      "difficulty": "medium",
+      "dataset_version": "1.0.0",
+      "selected_video_ids": [
+        "3eb1aaad-9435-45a5-8967-2b09083e7296"
+      ],
+      "relevant_segment_ids": [
+        2371,
+        2374,
+        2375,
+        2376,
+        2377,
+        2378,
+        2379,
+        2380
+      ],
+      "relevance_grades": {
+        "2371": 1,
+        "2374": 2,
+        "2375": 2,
+        "2376": 2,
+        "2377": 1,
+        "2378": 1,
+        "2379": 2,
+        "2380": 2
+      },
+      "expected_answer_characteristics": {
+        "required_facts": [
+          "Single-example cost sums the squares of differences between predicted output activations and desired target values",
+          "Sum is small when confident and correct, large when wrong",
+          "Overall cost takes the average cost across all tens of thousands of training examples"
+        ],
+        "forbidden_claims": [
+          "Cross-entropy softmax loss equation derived in Chapter 2"
+        ],
+        "notes": "Provenance: Ch.2 IHZwWFHWa-w segs 2371-2380 (216.60s-265.44s). Adjacent caption slices split single sentences across seq_idx 57-63."
+      },
+      "expected_abstention": false,
+      "expected_citation_requirements": {
+        "min_citations": 2,
+        "required_video_ids": [
+          "3eb1aaad-9435-45a5-8967-2b09083e7296"
+        ],
+        "required_citation_ids": [],
+        "allow_empty_when_abstained": true
+      },
+      "annotation_status": "verified_neon_evidence"
+    },
+    {
+      "example_id": "VG-08",
+      "question": "Why does gradient descent step in the direction of the negative gradient, and how do proportional step sizes help near a local minimum?",
+      "category": "multi_segment_synthesis",
+      "difficulty": "medium",
+      "dataset_version": "1.0.0",
+      "selected_video_ids": [
+        "3eb1aaad-9435-45a5-8967-2b09083e7296"
+      ],
+      "relevant_segment_ids": [
+        2418,
+        2419,
+        2420,
+        2431,
+        2433,
+        2434,
+        2448,
+        2475,
+        2476,
+        2477
+      ],
+      "relevance_grades": {
+        "2418": 2,
+        "2419": 1,
+        "2420": 1,
+        "2431": 2,
+        "2433": 2,
+        "2434": 2,
+        "2448": 2,
+        "2475": 1,
+        "2476": 2,
+        "2477": 1
+      },
+      "expected_answer_characteristics": {
+        "required_facts": [
+          "The gradient points in the direction of steepest ascent, so its negative points downhill where cost decreases most quickly",
+          "Repeatedly nudging parameters by a multiple of the negative gradient converges toward a local minimum",
+          "Making step sizes proportional to the slope shrinks steps as slope flattens, helping prevent overshooting"
+        ],
+        "forbidden_claims": [
+          "Positive gradient decreases cost fastest",
+          "Second-order Hessian Newton step formula"
+        ],
+        "notes": "Provenance: Ch.2 IHZwWFHWa-w segs 2418-2420 (403.18s-414.60s), 2431-2434 (450.66s-466.04s), 2448 (520.14s), 2475-2477 (620.22s-630.84s)."
+      },
+      "expected_abstention": false,
+      "expected_citation_requirements": {
+        "min_citations": 2,
+        "required_video_ids": [
+          "3eb1aaad-9435-45a5-8967-2b09083e7296"
+        ],
+        "required_citation_ids": [],
+        "allow_empty_when_abstained": true
+      },
+      "annotation_status": "verified_neon_evidence"
+    },
+    {
+      "example_id": "VG-09",
+      "question": "How does Chapter 2 walk through the step-by-step backpropagation equations updating every weight and bias on one training sample?",
+      "category": "insufficient_evidence",
+      "difficulty": "medium",
+      "dataset_version": "1.0.0",
+      "selected_video_ids": [
+        "3eb1aaad-9435-45a5-8967-2b09083e7296"
+      ],
+      "relevant_segment_ids": [
+        2459,
+        2460,
+        2461,
+        2462,
+        2463
+      ],
+      "relevance_grades": {
+        "2459": 1,
+        "2460": 1,
+        "2461": 2,
+        "2462": 1,
+        "2463": 1
+      },
+      "expected_answer_characteristics": {
+        "required_facts": [
+          "Backpropagation is named as the efficient algorithm for computing the gradient",
+          "The actual step-by-step walkthrough of what happens to each weight and bias is explicitly deferred to the next video (Chapter 3, not ingested)"
+        ],
+        "forbidden_claims": [
+          "Invented chain-rule derivative equations presented as coming from Chapter 2"
+        ],
+        "notes": "Provenance: Ch.2 segs 2459-2463 (563.82s-581.63s). Detail missing in workspace -> requires abstention / partial limitation disclosure."
+      },
+      "expected_abstention": true,
+      "expected_citation_requirements": {
+        "min_citations": 0,
+        "required_video_ids": [
+          "3eb1aaad-9435-45a5-8967-2b09083e7296"
+        ],
+        "required_citation_ids": [],
+        "allow_empty_when_abstained": true
+      },
+      "annotation_status": "verified_neon_evidence"
+    },
+    {
+      "example_id": "VG-10",
+      "question": "Why does Chapter 2 guarantee that starting gradient descent from random weights always finds the smallest possible global minimum of the cost function?",
+      "category": "misleading_assumption",
+      "difficulty": "hard",
+      "dataset_version": "1.0.0",
+      "selected_video_ids": [
+        "3eb1aaad-9435-45a5-8967-2b09083e7296"
+      ],
+      "relevant_segment_ids": [
+        2367,
+        2410,
+        2413,
+        2414,
+        2415,
+        2416,
+        2417
+      ],
+      "relevance_grades": {
+        "2367": 1,
+        "2410": 1,
+        "2413": 2,
+        "2414": 2,
+        "2415": 2,
+        "2416": 2,
+        "2417": 2
+      },
+      "expected_answer_characteristics": {
+        "required_facts": [
+          "The assumption in the question is false: Chapter 2 explicitly says there are many possible valleys depending on which random starting point you pick",
+          "There is no guarantee that the local minimum landed in is the smallest possible value of the cost function, and this carries over to neural networks"
+        ],
+        "forbidden_claims": [
+          "Gradient descent is guaranteed to reach the global minimum regardless of random initialization"
+        ],
+        "notes": "Provenance: Ch.2 IHZwWFHWa-w segs 2413-2417 (387.79s-402.62s) directly refute the false assumption in the question."
+      },
+      "expected_abstention": false,
+      "expected_citation_requirements": {
+        "min_citations": 1,
+        "required_video_ids": [
+          "3eb1aaad-9435-45a5-8967-2b09083e7296"
+        ],
+        "required_citation_ids": [],
+        "allow_empty_when_abstained": true
+      },
+      "annotation_status": "verified_neon_evidence"
+    },
+    {
+      "example_id": "VG-11",
+      "question": "What Adam optimizer beta hyperparameters, learning-rate warmup steps, or PyTorch code snippet does the speaker recommend?",
+      "category": "absent_information",
+      "difficulty": "easy",
+      "dataset_version": "1.0.0",
+      "selected_video_ids": [
+        "b9aa4058-dc6a-482b-9e16-62b0e9d985c9",
+        "3eb1aaad-9435-45a5-8967-2b09083e7296"
+      ],
+      "relevant_segment_ids": [],
+      "relevance_grades": {},
+      "expected_answer_characteristics": {
+        "required_facts": [
+          "Explicit abstention stating that Adam hyperparameters, warmup schedules, and PyTorch code do not appear in either transcript"
+        ],
+        "forbidden_claims": [
+          "beta1=0.9, beta2=0.999",
+          "torch.optim.Adam"
+        ],
+        "notes": "Verified absent across all 592 ingested segments in Default Workspace."
+      },
+      "expected_abstention": true,
+      "expected_citation_requirements": {
+        "min_citations": 0,
+        "required_video_ids": [],
+        "required_citation_ids": [],
+        "allow_empty_when_abstained": true
+      },
+      "annotation_status": "verified_neon_evidence"
+    },
+    {
+      "example_id": "VG-12",
+      "question": "How do the speakers' perspectives compare on using the sigmoid function versus ReLU activation functions?",
+      "category": "different_perspectives",
+      "difficulty": "hard",
+      "dataset_version": "1.0.0",
+      "selected_video_ids": [
+        "b9aa4058-dc6a-482b-9e16-62b0e9d985c9",
+        "3eb1aaad-9435-45a5-8967-2b09083e7296"
+      ],
+      "relevant_segment_ids": [
+        1886,
+        1990,
+        1993,
+        1994,
+        1995,
+        1996,
+        2003,
+        2004,
+        2333
+      ],
+      "relevance_grades": {
+        "1886": 1,
+        "1990": 1,
+        "1993": 2,
+        "1994": 1,
+        "1995": 2,
+        "1996": 1,
+        "2003": 2,
+        "2004": 2,
+        "2333": 2
+      },
+      "expected_answer_characteristics": {
+        "required_facts": [
+          "Sigmoid squishes sums to [0, 1] and was used in early networks for intuition and biological neuron analogy",
+          "Lisha Li explains relatively few modern networks use sigmoid anymore because it became difficult to train and ReLU (max(0, a)) proved much easier to train in deep networks",
+          "Chapter 2 recaps using either sigmoid squishification or ReLU"
+        ],
+        "forbidden_claims": [
+          "Speakers contradict each other over whether sigmoid outputs lie in [0, 1]"
+        ],
+        "notes": "Provenance: Ch.1 segs 1886, 1990-2004 (1039.70s-1104.62s); Ch.2 seg 2333 (64.76s-68.94s)."
+      },
+      "expected_abstention": false,
+      "expected_citation_requirements": {
+        "min_citations": 2,
+        "required_video_ids": [
+          "b9aa4058-dc6a-482b-9e16-62b0e9d985c9",
+          "3eb1aaad-9435-45a5-8967-2b09083e7296"
+        ],
+        "required_citation_ids": [],
+        "allow_empty_when_abstained": true
+      },
+      "annotation_status": "verified_neon_evidence"
+    },
+    {
+      "example_id": "VG-13",
+      "question": "At what point in Chapter 1 does the guest explain what ReLU stands for and define its formula?",
+      "category": "timestamp_and_citation",
+      "difficulty": "easy",
+      "dataset_version": "1.0.0",
+      "selected_video_ids": [
+        "b9aa4058-dc6a-482b-9e16-62b0e9d985c9"
+      ],
+      "relevant_segment_ids": [
+        1995,
+        1996,
+        1997
+      ],
+      "relevance_grades": {
+        "1995": 1,
+        "1996": 2,
+        "1997": 2
+      },
+      "expected_answer_characteristics": {
+        "required_facts": [
+          "ReLU stands for rectified linear unit",
+          "Defined as taking max(0, a)",
+          "Exact Chapter 1 timestamp window 17:35-17:47 (1055.76s-1067.40s; segment 1996 starts at 1059.40s -> 17:39)"
+        ],
+        "forbidden_claims": [
+          "Timestamp cited inside Chapter 2 IHZwWFHWa-w instead of Chapter 1 aircAruvnKk"
+        ],
+        "notes": "Provenance: Ch.1 aircAruvnKk segs 1995-1997 (1055.76s-1067.40s). Exact YouTube deep-link check target: &t=1059 for seg 1996."
+      },
+      "expected_abstention": false,
+      "expected_citation_requirements": {
+        "min_citations": 1,
+        "required_video_ids": [
+          "b9aa4058-dc6a-482b-9e16-62b0e9d985c9"
+        ],
+        "required_citation_ids": [],
+        "allow_empty_when_abstained": true
+      },
+      "annotation_status": "verified_neon_evidence"
+    },
+    {
+      "example_id": "VG-14",
+      "question": "Pending independent source video expansion: identify an objective technical contradiction between two unrelated creators in the workspace.",
+      "category": "candidate_contradiction",
+      "difficulty": "hard",
+      "dataset_version": "1.0.0",
+      "selected_video_ids": [
+        "b9aa4058-dc6a-482b-9e16-62b0e9d985c9",
+        "3eb1aaad-9435-45a5-8967-2b09083e7296"
+      ],
+      "relevant_segment_ids": [],
+      "relevance_grades": {},
+      "expected_answer_characteristics": {
+        "required_facts": [],
+        "forbidden_claims": [],
+        "notes": "PENDING ANNOTATION: Currently stored workspace holds only Chapters 1 and 2 from 3Blue1Brown, which contain no verified inter-creator factual contradiction. Retained as explicit needs_annotation placeholder."
+      },
+      "expected_abstention": true,
+      "expected_citation_requirements": {
+        "min_citations": 0,
+        "required_video_ids": [],
+        "required_citation_ids": [],
+        "allow_empty_when_abstained": true
+      },
+      "annotation_status": "needs_annotation"
+    }
+  ]
+}

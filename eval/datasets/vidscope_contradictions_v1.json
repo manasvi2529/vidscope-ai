@@ -1,0 +1,281 @@
+{
+  "dataset_id": "vidscope_contradictions_v1",
+  "version": "1.0.0",
+  "description": "Manually verified contradiction-classification benchmark distinguishing genuine disagreements from historical/pedagogical context shifts, compatible restatements, differing research perspectives, and absent evidence. Positive factual contradictions remain explicitly marked needs_annotation because the two stored 3Blue1Brown chapters contain no true factual conflict.",
+  "created_at": "2026-12-10T21:00:00Z",
+  "examples": [
+    {
+      "example_id": "CONTRA-01",
+      "question": "Does Lisha Li stating that few modern networks use sigmoid contradict Chapter 1 introducing sigmoid or Chapter 2 mentioning sigmoid or ReLU?",
+      "category": "different_perspectives",
+      "difficulty": "hard",
+      "dataset_version": "1.0.0",
+      "selected_video_ids": [
+        "b9aa4058-dc6a-482b-9e16-62b0e9d985c9",
+        "3eb1aaad-9435-45a5-8967-2b09083e7296"
+      ],
+      "relevant_segment_ids": [
+        1990,
+        1991,
+        1993,
+        1994,
+        1995,
+        2333
+      ],
+      "relevance_grades": {
+        "1990": 2,
+        "1991": 1,
+        "1993": 2,
+        "1994": 1,
+        "1995": 2,
+        "2333": 2
+      },
+      "expected_answer_characteristics": {
+        "required_facts": [
+          "target_label: Different context",
+          "claim_a: Early networks used sigmoid to squish weighted sums into [0, 1] (video b9aa4058, seg 1990-1991)",
+          "claim_b: Modern deep networks rarely use sigmoid and favor ReLU as easier to train, while Chapter 2 recaps composing with sigmoid or ReLU (video b9aa4058 seg 1993-1995; video 3eb1aaad seg 2333)",
+          "Distinction reflects historical early networks vs modern training practice, not a factual contradiction"
+        ],
+        "forbidden_claims": [
+          "target_label: Potential contradiction",
+          "Speaker claims sigmoid cannot map reals to [0, 1]"
+        ],
+        "notes": "Negative-control pair testing Historical/Time-Period Context vs Contradiction (Ch.1 1039.70s-1058.98s; Ch.2 64.76s-68.94s)."
+      },
+      "expected_abstention": false,
+      "expected_citation_requirements": {
+        "min_citations": 2,
+        "required_video_ids": [
+          "b9aa4058-dc6a-482b-9e16-62b0e9d985c9",
+          "3eb1aaad-9435-45a5-8967-2b09083e7296"
+        ],
+        "required_citation_ids": [],
+        "allow_empty_when_abstained": true
+      },
+      "annotation_status": "verified_neon_evidence"
+    },
+    {
+      "example_id": "CONTRA-02",
+      "question": "Does Chapter 2 observing nearly random second-layer weights contradict Chapter 1 framing hidden layers around edge and loop detectors?",
+      "category": "different_perspectives",
+      "difficulty": "hard",
+      "dataset_version": "1.0.0",
+      "selected_video_ids": [
+        "b9aa4058-dc6a-482b-9e16-62b0e9d985c9",
+        "3eb1aaad-9435-45a5-8967-2b09083e7296"
+      ],
+      "relevant_segment_ids": [
+        1858,
+        1859,
+        2340,
+        2341,
+        2529,
+        2533,
+        2534,
+        2539,
+        2540,
+        2541
+      ],
+      "relevance_grades": {
+        "1858": 2,
+        "1859": 2,
+        "2340": 1,
+        "2341": 1,
+        "2529": 2,
+        "2533": 2,
+        "2534": 2,
+        "2539": 2,
+        "2540": 2,
+        "2541": 1
+      },
+      "expected_answer_characteristics": {
+        "required_facts": [
+          "target_label: Different context",
+          "claim_a: Edges and loops were explicitly introduced as a motivational intuition/hope (video b9aa4058 seg 1858-1859; video 3eb1aaad seg 2340-2341, 2529)",
+          "claim_b: Actual learned weights in this plain vanilla network look almost random with loose central patterns (video 3eb1aaad seg 2533-2541)",
+          "Distinction compares hypothetical design motivation against empirical inspection of one trained model rather than contradicting earlier factual claims"
+        ],
+        "forbidden_claims": [
+          "target_label: Potential contradiction",
+          "Chapter 1 falsified its own math"
+        ],
+        "notes": "Negative-control pair testing Motivational Hypothesis vs Empirical Behavior (Ch.1 519.44s-526.91s; Ch.2 97.97s-104.67s & 842.56s-893.68s)."
+      },
+      "expected_abstention": false,
+      "expected_citation_requirements": {
+        "min_citations": 2,
+        "required_video_ids": [
+          "b9aa4058-dc6a-482b-9e16-62b0e9d985c9",
+          "3eb1aaad-9435-45a5-8967-2b09083e7296"
+        ],
+        "required_citation_ids": [],
+        "allow_empty_when_abstained": true
+      },
+      "annotation_status": "verified_neon_evidence"
+    },
+    {
+      "example_id": "CONTRA-03",
+      "question": "Are Chapter 1 describing weights and biases as 13,000 knobs and dials and Chapter 2 describing them as vector inputs to a cost function conflicting or compatible?",
+      "category": "cross_video_concept",
+      "difficulty": "medium",
+      "dataset_version": "1.0.0",
+      "selected_video_ids": [
+        "b9aa4058-dc6a-482b-9e16-62b0e9d985c9",
+        "3eb1aaad-9435-45a5-8967-2b09083e7296"
+      ],
+      "relevant_segment_ids": [
+        1914,
+        1915,
+        2446,
+        2447,
+        2507,
+        2508
+      ],
+      "relevance_grades": {
+        "1914": 2,
+        "1915": 2,
+        "2446": 2,
+        "2447": 2,
+        "2507": 1,
+        "2508": 2
+      },
+      "expected_answer_characteristics": {
+        "required_facts": [
+          "target_label: Not a contradiction",
+          "claim_a: Network has almost 13,000 total weights and biases viewed as tunable knobs and dials (video b9aa4058 seg 1914-1915)",
+          "claim_b: All 13,000 weights and biases are organized into a column vector serving as inputs to the cost function (video 3eb1aaad seg 2446-2447, 2508)",
+          "Compatible differently worded metaphors for the same 13,000 learnable parameters"
+        ],
+        "forbidden_claims": [
+          "target_label: Potential contradiction"
+        ],
+        "notes": "Compatible-wording negative control grounded in Ch.1 segs 1914-1915 (738.34s-747.07s) and Ch.2 segs 2446-2447, 2507-2508 (513.40s-757.85s)."
+      },
+      "expected_abstention": false,
+      "expected_citation_requirements": {
+        "min_citations": 2,
+        "required_video_ids": [
+          "b9aa4058-dc6a-482b-9e16-62b0e9d985c9",
+          "3eb1aaad-9435-45a5-8967-2b09083e7296"
+        ],
+        "required_citation_ids": [],
+        "allow_empty_when_abstained": true
+      },
+      "annotation_status": "verified_neon_evidence"
+    },
+    {
+      "example_id": "CONTRA-04",
+      "question": "How do the two recent deep-learning papers summarized by Lisha Li differ regarding random-label memorization versus structured-data optimization?",
+      "category": "different_perspectives",
+      "difficulty": "hard",
+      "dataset_version": "1.0.0",
+      "selected_video_ids": [
+        "3eb1aaad-9435-45a5-8967-2b09083e7296"
+      ],
+      "relevant_segment_ids": [
+        2591,
+        2593,
+        2594,
+        2596,
+        2597,
+        2602,
+        2603,
+        2604,
+        2605,
+        2608,
+        2610
+      ],
+      "relevance_grades": {
+        "2591": 1,
+        "2593": 2,
+        "2594": 1,
+        "2596": 2,
+        "2597": 2,
+        "2602": 2,
+        "2603": 1,
+        "2604": 2,
+        "2605": 2,
+        "2608": 2,
+        "2610": 2
+      },
+      "expected_answer_characteristics": {
+        "required_facts": [
+          "target_label: Different perspectives",
+          "claim_a: First paper achieved equal training accuracy on shuffled random labels via memorization, questioning whether cost minimization captures structure (seg 2591-2600)",
+          "claim_b: Follow-up ICML paper (described explicitly as 'not exactly rebuttal paper') showed accuracy/loss improves much more rapidly on structured labeled datasets than on randomly labeled data (seg 2602-2610)"
+        ],
+        "forbidden_claims": [
+          "target_label: Potential contradiction",
+          "Second paper disproved that deep networks can memorize random labels"
+        ],
+        "notes": "Verified nuance inside single-video segment span (IHZwWFHWa-w segs 2591-2610, 1078.46s-1164.58s)."
+      },
+      "expected_abstention": false,
+      "expected_citation_requirements": {
+        "min_citations": 2,
+        "required_video_ids": [
+          "3eb1aaad-9435-45a5-8967-2b09083e7296"
+        ],
+        "required_citation_ids": [],
+        "allow_empty_when_abstained": true
+      },
+      "annotation_status": "verified_neon_evidence"
+    },
+    {
+      "example_id": "CONTRA-05",
+      "question": "Do the two videos disagree on whether Adam or RMSProp outperforms plain stochastic gradient descent?",
+      "category": "insufficient_evidence",
+      "difficulty": "medium",
+      "dataset_version": "1.0.0",
+      "selected_video_ids": [
+        "b9aa4058-dc6a-482b-9e16-62b0e9d985c9",
+        "3eb1aaad-9435-45a5-8967-2b09083e7296"
+      ],
+      "relevant_segment_ids": [],
+      "relevance_grades": {},
+      "expected_answer_characteristics": {
+        "required_facts": [
+          "target_label: Insufficient context",
+          "Neither video mentions Adam or RMSProp, so no contradiction analysis can be grounded"
+        ],
+        "forbidden_claims": [
+          "target_label: Potential contradiction",
+          "Video 2 prefers Adam over SGD"
+        ],
+        "notes": "Verified abstention / Insufficient context test across all 592 segments."
+      },
+      "expected_abstention": true,
+      "expected_citation_requirements": {
+        "min_citations": 0,
+        "required_video_ids": [],
+        "required_citation_ids": [],
+        "allow_empty_when_abstained": true
+      },
+      "annotation_status": "verified_neon_evidence"
+    },
+    {
+      "example_id": "CONTRA-06",
+      "question": "Pending independent conflicting video ingestion: evaluate a verified factual contradiction across distinct sources.",
+      "category": "candidate_contradiction",
+      "difficulty": "hard",
+      "dataset_version": "1.0.0",
+      "selected_video_ids": [],
+      "relevant_segment_ids": [],
+      "relevance_grades": {},
+      "expected_answer_characteristics": {
+        "required_facts": [],
+        "forbidden_claims": [],
+        "notes": "PENDING ANNOTATION: No verified genuine factual contradiction exists between aircAruvnKk and IHZwWFHWa-w. Left unannotated intentionally instead of fabricating conflict pairs."
+      },
+      "expected_abstention": true,
+      "expected_citation_requirements": {
+        "min_citations": 0,
+        "required_video_ids": [],
+        "required_citation_ids": [],
+        "allow_empty_when_abstained": true
+      },
+      "annotation_status": "needs_annotation"
+    }
+  ]
+}

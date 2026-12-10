@@ -1,0 +1,291 @@
+{
+  "dataset_id": "vidscope_kg_gold_v1",
+  "version": "1.0.0",
+  "description": "Manually verified knowledge-graph entity, relationship, canonicalization, and provenance expectations adapted strictly to EvaluationDataset schema. Uses supported NodeType values (entity, concept, technical_term, claim, process, method, definition) and ProvenanceType labels (explicit, paraphrased, model_inferred).",
+  "created_at": "2026-12-10T21:00:00Z",
+  "examples": [
+    {
+      "example_id": "KG-01",
+      "question": "Identify grounded neuron, activation, and input-layer entities and explicit relationships from Chapter 1 segments 1768-1778.",
+      "category": "single_video_factual",
+      "difficulty": "easy",
+      "dataset_version": "1.0.0",
+      "selected_video_ids": [
+        "b9aa4058-dc6a-482b-9e16-62b0e9d985c9"
+      ],
+      "relevant_segment_ids": [
+        1768,
+        1769,
+        1772,
+        1775,
+        1778
+      ],
+      "relevance_grades": {
+        "1768": 2,
+        "1769": 2,
+        "1772": 2,
+        "1775": 2,
+        "1778": 2
+      },
+      "expected_answer_characteristics": {
+        "required_facts": [
+          "entity | canonical: Neuron | node_type: concept | provenance: explicit | seg: 1768",
+          "entity | canonical: Activation | node_type: definition | provenance: explicit | seg: 1775",
+          "entity | canonical: Input Layer | surface: first layer | node_type: concept | provenance: explicit | seg: 1772, 1778",
+          "relationship | source: Neuron | rel: holds | target: number between 0 and 1 | provenance: explicit | seg: 1768, 1769",
+          "relationship | source: Activation | rel: defines | target: number inside neuron | provenance: explicit | seg: 1775",
+          "relationship | source: Input Layer | rel: contains | target: 784 pixel neurons | provenance: explicit | seg: 1772, 1778"
+        ],
+        "forbidden_claims": [
+          "relationship | source: Neuron | rel: runs | target: Rectified Linear Unit | seg: 1768",
+          "spurious_merge: Neuron == Brain Synapse"
+        ],
+        "notes": "Provenance: Ch.1 aircAruvnKk segs 1768-1778 (172.50s-221.86s). Only explicit relationships attested directly in text."
+      },
+      "expected_abstention": false,
+      "expected_citation_requirements": {
+        "min_citations": 1,
+        "required_video_ids": [
+          "b9aa4058-dc6a-482b-9e16-62b0e9d985c9"
+        ],
+        "required_citation_ids": [],
+        "allow_empty_when_abstained": true
+      },
+      "annotation_status": "verified_neon_evidence"
+    },
+    {
+      "example_id": "KG-02",
+      "question": "Extract and resolve activation-function entities (Sigmoid Function / logistic curve and Rectified Linear Unit / ReLU) and their explicit relationships in Chapter 1.",
+      "category": "single_video_factual",
+      "difficulty": "medium",
+      "dataset_version": "1.0.0",
+      "selected_video_ids": [
+        "b9aa4058-dc6a-482b-9e16-62b0e9d985c9"
+      ],
+      "relevant_segment_ids": [
+        1885,
+        1886,
+        1887,
+        1993,
+        1995,
+        1996,
+        1997
+      ],
+      "relevance_grades": {
+        "1885": 2,
+        "1886": 2,
+        "1887": 2,
+        "1993": 1,
+        "1995": 2,
+        "1996": 2,
+        "1997": 2
+      },
+      "expected_answer_characteristics": {
+        "required_facts": [
+          "entity | canonical: Sigmoid Function | aliases: ['logistic curve'] | node_type: method | provenance: explicit | seg: 1886, 1887",
+          "entity | canonical: Rectified Linear Unit | aliases: ['ReLU'] | node_type: method | provenance: explicit | seg: 1995, 1996",
+          "relationship | source: Sigmoid Function | rel: maps_into | target: interval [0, 1] | provenance: explicit | seg: 1885, 1886",
+          "relationship | source: Rectified Linear Unit | rel: computes | target: max(0, a) | provenance: explicit | seg: 1996, 1997",
+          "relationship | source: Rectified Linear Unit | rel: contrasts_with | target: Sigmoid Function | provenance: explicit | seg: 1993, 1995"
+        ],
+        "forbidden_claims": [
+          "unsafe_merge: Sigmoid Function == Rectified Linear Unit"
+        ],
+        "notes": "Provenance: Ch.1 aircAruvnKk segs 1885-1887 (628.25s-637.42s) & 1993-1997 (1050.28s-1067.40s). Verifies EntityResolver acronym rule relu -> Rectified Linear Unit."
+      },
+      "expected_abstention": false,
+      "expected_citation_requirements": {
+        "min_citations": 1,
+        "required_video_ids": [
+          "b9aa4058-dc6a-482b-9e16-62b0e9d985c9"
+        ],
+        "required_citation_ids": [],
+        "allow_empty_when_abstained": true
+      },
+      "annotation_status": "verified_neon_evidence"
+    },
+    {
+      "example_id": "KG-03",
+      "question": "Verify cross-video shared concepts Weight, Bias, and Weighted Sum linking Chapter 1 and Chapter 2 segments.",
+      "category": "cross_video_concept",
+      "difficulty": "medium",
+      "dataset_version": "1.0.0",
+      "selected_video_ids": [
+        "b9aa4058-dc6a-482b-9e16-62b0e9d985c9",
+        "3eb1aaad-9435-45a5-8967-2b09083e7296"
+      ],
+      "relevant_segment_ids": [
+        1865,
+        1897,
+        1898,
+        2330,
+        2331,
+        2364,
+        2365
+      ],
+      "relevance_grades": {
+        "1865": 2,
+        "1897": 2,
+        "1898": 2,
+        "2330": 2,
+        "2331": 2,
+        "2364": 2,
+        "2365": 2
+      },
+      "expected_answer_characteristics": {
+        "required_facts": [
+          "entity | canonical: Weight | node_type: concept | provenance: explicit | segs: 1865 (Ch.1), 2364 (Ch.2)",
+          "entity | canonical: Bias | node_type: concept | provenance: explicit | segs: 1898 (Ch.1), 2331 & 2365 (Ch.2)",
+          "entity | canonical: Weighted Sum | node_type: technical_term | provenance: explicit | segs: 1897 (Ch.1), 2330 & 2331 (Ch.2)",
+          "relationship | source: Weight | rel: represents | target: strength of neuron connection | provenance: explicit | seg: 2364",
+          "relationship | source: Bias | rel: indicates | target: tendency for neuron to be active or inactive | provenance: explicit | seg: 2365",
+          "relationship | source: Weighted Sum | rel: combined_with | target: Bias | provenance: explicit | seg: 1897, 2330, 2331"
+        ],
+        "forbidden_claims": [
+          "unsafe_merge: Weight == Bias"
+        ],
+        "notes": "Provenance: Ch.1 segs 1865, 1897-1898; Ch.2 segs 2330-2331, 2364-2365. Verifies cross-video canonical node sharing without duplicate workspace nodes."
+      },
+      "expected_abstention": false,
+      "expected_citation_requirements": {
+        "min_citations": 2,
+        "required_video_ids": [
+          "b9aa4058-dc6a-482b-9e16-62b0e9d985c9",
+          "3eb1aaad-9435-45a5-8967-2b09083e7296"
+        ],
+        "required_citation_ids": [],
+        "allow_empty_when_abstained": true
+      },
+      "annotation_status": "verified_neon_evidence"
+    },
+    {
+      "example_id": "KG-04",
+      "question": "Extract optimization concepts (Cost Function, Negative Gradient, Gradient Descent, Backpropagation) and their directed relationships in Chapter 2.",
+      "category": "multi_segment_synthesis",
+      "difficulty": "medium",
+      "dataset_version": "1.0.0",
+      "selected_video_ids": [
+        "3eb1aaad-9435-45a5-8967-2b09083e7296"
+      ],
+      "relevant_segment_ids": [
+        2371,
+        2376,
+        2431,
+        2434,
+        2448,
+        2459,
+        2461,
+        2476,
+        2477
+      ],
+      "relevance_grades": {
+        "2371": 2,
+        "2376": 1,
+        "2431": 2,
+        "2434": 2,
+        "2448": 2,
+        "2459": 2,
+        "2461": 2,
+        "2476": 2,
+        "2477": 2
+      },
+      "expected_answer_characteristics": {
+        "required_facts": [
+          "entity | canonical: Cost Function | node_type: concept | provenance: explicit | seg: 2371, 2376",
+          "entity | canonical: Negative Gradient | node_type: technical_term | provenance: explicit | seg: 2434, 2448, 2476",
+          "entity | canonical: Gradient Descent | node_type: method | provenance: explicit | seg: 2476",
+          "entity | canonical: Backpropagation | node_type: method | provenance: explicit | seg: 2461",
+          "relationship | source: Gradient Descent | rel: uses | target: Negative Gradient | provenance: explicit | seg: 2476",
+          "relationship | source: Gradient Descent | rel: converges_to | target: local minimum of Cost Function | provenance: explicit | seg: 2476, 2477",
+          "relationship | source: Backpropagation | rel: computes | target: gradient of Cost Function | provenance: explicit | seg: 2459, 2461"
+        ],
+        "forbidden_claims": [
+          "relationship | source: Gradient Descent | rel: guarantees | target: Global Minimum"
+        ],
+        "notes": "Provenance: Ch.2 IHZwWFHWa-w segs 2371-2477 (216.60s-630.84s). Cross-segment compositional links combining seg 2459 with 2461 must carry explicit vs model_inferred provenance discipline."
+      },
+      "expected_abstention": false,
+      "expected_citation_requirements": {
+        "min_citations": 2,
+        "required_video_ids": [
+          "3eb1aaad-9435-45a5-8967-2b09083e7296"
+        ],
+        "required_citation_ids": [],
+        "allow_empty_when_abstained": true
+      },
+      "annotation_status": "verified_neon_evidence"
+    },
+    {
+      "example_id": "KG-05",
+      "question": "Verify empirical claim nodes and cautious model_inferred provenance bounds from Chapter 2 accuracy and weight-inspection segments.",
+      "category": "single_video_factual",
+      "difficulty": "hard",
+      "dataset_version": "1.0.0",
+      "selected_video_ids": [
+        "3eb1aaad-9435-45a5-8967-2b09083e7296"
+      ],
+      "relevant_segment_ids": [
+        2519,
+        2523,
+        2534,
+        2539,
+        2540
+      ],
+      "relevance_grades": {
+        "2519": 2,
+        "2523": 2,
+        "2534": 2,
+        "2539": 1,
+        "2540": 2
+      },
+      "expected_answer_characteristics": {
+        "required_facts": [
+          "entity | canonical: 96% unseen image accuracy (two 16-neuron hidden layers) | node_type: claim | provenance: explicit | seg: 2519",
+          "entity | canonical: 98% unseen image accuracy (tweaked hidden layers) | node_type: claim | provenance: explicit | seg: 2523",
+          "entity | canonical: Second-layer trained weights appear almost random rather than isolated edges | node_type: claim | provenance: explicit | seg: 2539, 2540",
+          "provenance_rule: cross-segment generalization or interpretive links must be marked model_inferred (never explicit)"
+        ],
+        "forbidden_claims": [
+          "relationship | source: Hidden Layer 2 | rel: learns | target: clean isolated edge detectors (explicit)"
+        ],
+        "notes": "Provenance: Ch.2 IHZwWFHWa-w segs 2519-2540 (802.14s-892.84s). Guards against hallucinating positive edge-detector claims negated in segs 2534-2540."
+      },
+      "expected_abstention": false,
+      "expected_citation_requirements": {
+        "min_citations": 1,
+        "required_video_ids": [
+          "3eb1aaad-9435-45a5-8967-2b09083e7296"
+        ],
+        "required_citation_ids": [],
+        "allow_empty_when_abstained": true
+      },
+      "annotation_status": "verified_neon_evidence"
+    },
+    {
+      "example_id": "KG-06",
+      "question": "Pending non-ML homonym and abbreviation disambiguation examples (e.g. ML=milliliter vs ML=Machine Learning) across domain-diverse videos.",
+      "category": "insufficient_evidence",
+      "difficulty": "hard",
+      "dataset_version": "1.0.0",
+      "selected_video_ids": [
+        "b9aa4058-dc6a-482b-9e16-62b0e9d985c9",
+        "3eb1aaad-9435-45a5-8967-2b09083e7296"
+      ],
+      "relevant_segment_ids": [],
+      "relevance_grades": {},
+      "expected_answer_characteristics": {
+        "required_facts": [],
+        "forbidden_claims": [],
+        "notes": "PENDING ANNOTATION: Stored segments cover only deep learning tutorials and do not include non-ML homonym contexts required for real-corpus entity-disambiguation conflict benchmarking."
+      },
+      "expected_abstention": true,
+      "expected_citation_requirements": {
+        "min_citations": 0,
+        "required_video_ids": [],
+        "required_citation_ids": [],
+        "allow_empty_when_abstained": true
+      },
+      "annotation_status": "needs_annotation"
+    }
+  ]
+}
