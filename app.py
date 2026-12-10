@@ -22,30 +22,35 @@ from vidscope.ui.ingestion_view import (
     render_youtube_ingestion_tab,
 )
 from vidscope.ui.library_view import render_library_tab
+from vidscope.ui.search_view import render_search_tab
 
 
 @st.cache_resource
-def _get_repository() -> VideoRepository:
-    """Initialize cached SQLAlchemy engine and VideoRepository."""
+def _get_session_factory():
+    """Initialize cached SQLAlchemy engine and session factory."""
     settings = get_settings()
     configure_logging(settings.log_level)
     engine = create_db_engine(settings, unpooled=False)
-    return VideoRepository(create_session_factory(engine))
+    return create_session_factory(engine)
 
 
 def main() -> None:
-    """Render the VIDSCOPE AI Day 1 Ingestion application."""
+    """Render the VIDSCOPE AI Ingestion & Hybrid Retrieval application."""
     st.set_page_config(
-        page_title="VIDSCOPE AI — Video Ingestion Engine",
+        page_title="VIDSCOPE AI — Multi-Video Evidence Platform",
         page_icon="🎬",
         layout="wide",
     )
 
     st.title("🎬 VIDSCOPE AI")
-    st.caption("Multi-Video Intelligence & Evidence Analysis Platform · Day 1 Ingestion Engine")
+    st.caption(
+        "Multi-Video Intelligence & Evidence Analysis Platform · Ingestion + Hybrid Retrieval"
+    )
 
+    settings = get_settings()
     try:
-        repository = _get_repository()
+        session_factory = _get_session_factory()
+        repository = VideoRepository(session_factory)
         health = repository.verify_health()
     except ConfigurationError as exc:
         st.error(exc.message)
@@ -70,24 +75,32 @@ def main() -> None:
         st.divider()
         st.markdown(
             """
-            **Day 1 Scope**
-            - YouTube URL validation (`watch?v=`, `youtu.be`, `shorts`)
-            - Public metadata extraction
-            - Timestamped caption extraction & cleaning
-            - `.srt`, `.vtt`, `.txt`, `.json` upload fallback
-            - Neon PostgreSQL persistence
+            **Available Capabilities**
+            - YouTube URL & fallback transcript ingestion
+            - Timestamped Neon PostgreSQL persistence
+            - Gemini embeddings (`gemini-embedding-001`, 1536d)
+            - Semantic (`pgvector`), Keyword (`FTS`), & Hybrid (`RRF`) search
             """
         )
 
-    pipeline = IngestionPipeline(repository=repository, settings=get_settings())
+    pipeline = IngestionPipeline(repository=repository, settings=settings)
 
-    tab_url, tab_upload, tab_library = st.tabs(
-        ["YouTube URL Ingestion", "Transcript Upload Fallback", "Ingested Library"]
+    tab_url, tab_upload, tab_search, tab_library = st.tabs(
+        [
+            "YouTube URL Ingestion",
+            "Transcript Upload Fallback",
+            "Search Evidence",
+            "Ingested Library",
+        ]
     )
     with tab_url:
         render_youtube_ingestion_tab(pipeline)
     with tab_upload:
         render_fallback_upload_tab(pipeline)
+    with tab_search:
+        render_search_tab(
+            repository=repository, session_factory=session_factory, settings=settings
+        )
     with tab_library:
         render_library_tab(repository)
 

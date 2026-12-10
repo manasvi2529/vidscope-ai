@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import uuid
+
 import pytest
 
 from vidscope.core.config import Settings
@@ -44,9 +46,16 @@ def test_real_youtube_video_ingestion_and_roundtrip_storage() -> None:
     repo = VideoRepository(create_session_factory(engine))
     pipeline = IngestionPipeline(repository=repo, settings=settings)
 
-    outcome = pipeline.ingest_youtube_url(REAL_ACCESSIBLE_TEST_VIDEO, overwrite=True)
-
+    ws = repo.create_workspace(
+        name="Temp Day1 Live Ingest",
+        slug=f"day1-live-{uuid.uuid4().hex[:8]}",
+    )
     try:
+        outcome = pipeline.ingest_youtube_url(
+            REAL_ACCESSIBLE_TEST_VIDEO,
+            workspace_id=ws.id,
+            overwrite=True,
+        )
         assert outcome.youtube_id == "aircAruvnKk"
         assert outcome.title
         assert outcome.channel
@@ -64,12 +73,15 @@ def test_real_youtube_video_ingestion_and_roundtrip_storage() -> None:
 
         # Duplicate video test against real Neon DB (overwrite=False returns existing row)
         dup_outcome = pipeline.ingest_youtube_url(
-            "https://youtu.be/aircAruvnKk", overwrite=False
+            "https://youtu.be/aircAruvnKk",
+            workspace_id=ws.id,
+            overwrite=False,
         )
         assert dup_outcome.already_existed is True
         assert dup_outcome.video_db_id == outcome.video_db_id
         assert dup_outcome.segment_count == outcome.segment_count
     finally:
+        repo.delete_workspace(ws.id)
         engine.dispose()
 
 

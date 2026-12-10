@@ -1,6 +1,22 @@
-"""Typed domain exceptions for VIDSCOPE AI."""
+"""Typed domain exceptions and secret-safe sanitization for VIDSCOPE AI."""
 
 from __future__ import annotations
+
+import re
+
+_GOOGLE_KEY_RE = re.compile(r"AIza[0-9A-Za-z_-]{20,}")
+_PG_URI_CRED_RE = re.compile(r"(postgres(?:ql)?(?:\+\w+)?://[^:\s]+:)([^@\s]+)(@)")
+
+
+def sanitize_error_message(message: str, *secrets: str | None) -> str:
+    """Redact API keys, database passwords, and explicit secret values from error text."""
+    cleaned = message
+    for secret in secrets:
+        if secret and len(secret) >= 4:
+            cleaned = cleaned.replace(secret, "[REDACTED]")
+    cleaned = _GOOGLE_KEY_RE.sub("[REDACTED_API_KEY]", cleaned)
+    cleaned = _PG_URI_CRED_RE.sub(r"\1[REDACTED]\3", cleaned)
+    return cleaned
 
 
 class VidScopeError(Exception):
@@ -43,3 +59,23 @@ class TranscriptParseError(VidScopeError):
 
 class StorageError(VidScopeError):
     """Raised when persisting or querying records in PostgreSQL fails."""
+
+
+class EmbeddingError(VidScopeError):
+    """Raised when generating or validating vector embeddings fails."""
+
+
+class EmbeddingValidationError(EmbeddingError):
+    """Raised when embedding inputs or returned vectors fail validation checks."""
+
+
+class EmbeddingRateLimitError(EmbeddingError):
+    """Raised when the embedding API rate-limits requests after retries."""
+
+
+class EmbeddingQuotaExhaustedError(EmbeddingError):
+    """Raised when the embedding API account or project quota is exhausted."""
+
+
+class SearchError(VidScopeError):
+    """Raised when semantic, keyword, or hybrid retrieval fails."""

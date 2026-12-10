@@ -6,11 +6,11 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
-from sqlalchemy import delete, select, text
+from sqlalchemy import and_, case, delete, func, or_, select, text, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
-from vidscope.core.exceptions import StorageError
+from vidscope.core.exceptions import StorageError, sanitize_error_message
 from vidscope.db.models import IngestionJob, TranscriptSegment, Video, Workspace
 from vidscope.db.session import session_scope
 from vidscope.ingestion.models import TranscriptSegmentData
@@ -74,6 +74,38 @@ class IngestionJobSummary:
     error_message: str | None
     started_at_iso: str
     completed_at_iso: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class SegmentForEmbedding:
+    """Minimal segment projection needed for embedding generation."""
+
+    id: int
+    video_id: str
+    seq_idx: int
+    cleaned_text: str
+    embedding_status: str
+
+
+@dataclass(frozen=True, slots=True)
+class SegmentEmbeddingUpdate:
+    """Validated embedding payload to persist for a single segment."""
+
+    segment_id: int
+    embedding: list[float]
+    model: str
+    dimension: int
+    embedded_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class WorkspaceEmbeddingStats:
+    """Aggregate embedding status counts scoped by workspace and optional video."""
+
+    total_segments: int
+    completed_segments: int
+    pending_segments: int
+    failed_segments: int
 
 
 class VideoRepository:
@@ -166,6 +198,66 @@ class VideoRepository:
                 ]
         except SQLAlchemyError as exc:
             raise StorageError(f"Failed to list workspaces: {type(exc).__name__}") from exc
+
+    def create_workspace(
+        self,
+        *,
+        name: str,
+        slug: str,
+        description: str | None = None,
+    ) -> WorkspaceSummary:
+        """Create a named workspace or return existing one matching slug."""
+        clean_slug = slug.strip().lower()
+        clean_name = name.strip()
+        if not clean_slug or not clean_name:
+            raise StorageError("Workspace name and slug must not be empty.")
+        try:
+            with session_scope(self._session_factory) as session:
+                existing = session.execute(
+                    select(Workspace).where(Workspace.slug == clean_slug)
+                ).scalar_one_or_none()
+                if existing is not None:
+                    return WorkspaceSummary(
+                        id=str(existing.id),
+                        name=existing.name,
+                        slug=existing.slug,
+                        is_default=existing.is_default,
+                    )
+                ws = Workspace(
+                    name=clean_name,
+                    slug=clean_slug,
+                    description=description,
+                    is_default=False,
+                )
+                session.add(ws)
+                session.flush()
+                return WorkspaceSummary(
+                    id=str(ws.id),
+                    name=ws.name,
+                    slug=ws.slug,
+                    is_default=ws.is_default,
+                )
+        except SQLAlchemyError as exc:
+            raise StorageError(
+                f"Failed to create workspace '{clean_slug}': {type(exc).__name__}"
+            ) from exc
+
+    def delete_workspace(self, workspace_id: str) -> bool:
+        """Delete a non-default workspace and cascade-delete its videos."""
+        try:
+            ws_uuid = uuid.UUID(workspace_id)
+            with session_scope(self._session_factory) as session:
+                result = session.execute(
+                    delete(Workspace).where(
+                        Workspace.id == ws_uuid,
+                        Workspace.is_default.is_(False),
+                    )
+                )
+                return (result.rowcount or 0) > 0
+        except (ValueError, SQLAlchemyError) as exc:
+            raise StorageError(
+                f"Failed to delete workspace '{workspace_id}': {type(exc).__name__}"
+            ) from exc
 
     def create_ingestion_job(
         self,
@@ -459,4 +551,184 @@ class VideoRepository:
         except (ValueError, SQLAlchemyError) as exc:
             raise StorageError(
                 f"Failed to delete video '{video_db_id}': {type(exc).__name__}"
+            ) from exc
+
+    def get_embedding_stats(
+        self,
+        *,
+        workspace_id: str | None = None,
+        video_id: str | None = None,
+    ) -> WorkspaceEmbeddingStats:
+        """Return counts of total, completed, pending, and failed transcript segment embeddings."""
+        try:
+            ws_uuid = self._resolve_workspace_uuid(workspace_id)
+            vid_uuid = uuid.UUID(video_id) if video_id is not None else None
+            with self._session_factory() as session:
+                stmt = (
+                    select(
+                        func.count(TranscriptSegment.id).label("total"),
+                        func.coalesce(
+                            func.sum(
+                                case(
+                                    (TranscriptSegment.embedding_status == "completed", 1),
+                                    else_=0,
+                                )
+                            ),
+                            0,
+                        ).label("completed"),
+                        func.coalesce(
+                            func.sum(
+                                case(
+                                    (TranscriptSegment.embedding_status == "pending", 1),
+                                    else_=0,
+                                )
+                            ),
+                            0,
+                        ).label("pending"),
+                        func.coalesce(
+                            func.sum(
+                                case(
+                                    (TranscriptSegment.embedding_status == "failed", 1),
+                                    else_=0,
+                                )
+                            ),
+                            0,
+                        ).label("failed"),
+                    )
+                    .select_from(TranscriptSegment)
+                    .join(Video, Video.id == TranscriptSegment.video_id)
+                    .where(Video.workspace_id == ws_uuid)
+                )
+                if vid_uuid is not None:
+                    stmt = stmt.where(TranscriptSegment.video_id == vid_uuid)
+                row = session.execute(stmt).mappings().one()
+                return WorkspaceEmbeddingStats(
+                    total_segments=int(row["total"] or 0),
+                    completed_segments=int(row["completed"] or 0),
+                    pending_segments=int(row["pending"] or 0),
+                    failed_segments=int(row["failed"] or 0),
+                )
+        except (ValueError, SQLAlchemyError) as exc:
+            raise StorageError(
+                f"Failed to fetch embedding statistics: {type(exc).__name__}"
+            ) from exc
+
+    def fetch_segments_needing_embeddings(
+        self,
+        *,
+        workspace_id: str | None = None,
+        video_id: str | None = None,
+        include_failed: bool = True,
+        force_reembed: bool = False,
+        limit: int | None = None,
+    ) -> list[SegmentForEmbedding]:
+        """Fetch transcript segments requiring embedding generation in deterministic order."""
+        try:
+            ws_uuid = self._resolve_workspace_uuid(workspace_id)
+            vid_uuid = uuid.UUID(video_id) if video_id is not None else None
+            with self._session_factory() as session:
+                stmt = (
+                    select(
+                        TranscriptSegment.id,
+                        TranscriptSegment.video_id,
+                        TranscriptSegment.seq_idx,
+                        TranscriptSegment.cleaned_text,
+                        TranscriptSegment.embedding_status,
+                    )
+                    .join(Video, Video.id == TranscriptSegment.video_id)
+                    .where(Video.workspace_id == ws_uuid)
+                )
+                if vid_uuid is not None:
+                    stmt = stmt.where(TranscriptSegment.video_id == vid_uuid)
+
+                if not force_reembed:
+                    statuses = ["pending"] + (["failed"] if include_failed else [])
+                    stmt = stmt.where(
+                        or_(
+                            TranscriptSegment.embedding_status.in_(statuses),
+                            and_(
+                                TranscriptSegment.embedding_status == "completed",
+                                TranscriptSegment.embedding.is_(None),
+                            ),
+                        )
+                    )
+
+                stmt = stmt.order_by(
+                    TranscriptSegment.video_id.asc(),
+                    TranscriptSegment.seq_idx.asc(),
+                )
+                if limit is not None:
+                    stmt = stmt.limit(limit)
+
+                rows = session.execute(stmt).all()
+                return [
+                    SegmentForEmbedding(
+                        id=int(r.id),
+                        video_id=str(r.video_id),
+                        seq_idx=int(r.seq_idx),
+                        cleaned_text=r.cleaned_text,
+                        embedding_status=r.embedding_status,
+                    )
+                    for r in rows
+                ]
+        except (ValueError, SQLAlchemyError) as exc:
+            raise StorageError(
+                f"Failed to fetch pending segments for embedding: {type(exc).__name__}"
+            ) from exc
+
+    def save_segment_embeddings(
+        self, updates: list[SegmentEmbeddingUpdate]
+    ) -> int:
+        """Persist validated vector embeddings without altering original transcript text."""
+        if not updates:
+            return 0
+        try:
+            with session_scope(self._session_factory) as session:
+                for item in updates:
+                    session.execute(
+                        update(TranscriptSegment)
+                        .where(TranscriptSegment.id == item.segment_id)
+                        .values(
+                            embedding=item.embedding,
+                            embedding_model=item.model,
+                            embedding_dim=item.dimension,
+                            embedded_at=item.embedded_at,
+                            embedding_status="completed",
+                            embedding_error=None,
+                        )
+                    )
+                return len(updates)
+        except SQLAlchemyError as exc:
+            raise StorageError(
+                f"Failed to persist segment embeddings: {type(exc).__name__}"
+            ) from exc
+
+    def mark_segment_embeddings_failed(
+        self,
+        segment_ids: list[int],
+        *,
+        error_message: str,
+        model: str | None = None,
+    ) -> int:
+        """Record embedding failure status and sanitized error without losing text."""
+        if not segment_ids:
+            return 0
+        safe_error = sanitize_error_message(error_message)[:500]
+        try:
+            with session_scope(self._session_factory) as session:
+                values: dict[str, object] = {
+                    "embedding_status": "failed",
+                    "embedding_error": safe_error,
+                }
+                if model is not None:
+                    values["embedding_model"] = model
+                result = session.execute(
+                    update(TranscriptSegment)
+                    .where(TranscriptSegment.id.in_(segment_ids))
+                    .values(**values)
+                )
+                return int(result.rowcount or 0)
+        except SQLAlchemyError as exc:
+            raise StorageError(
+                f"Failed to update failed embedding status: {type(exc).__name__}"
             ) from exc
