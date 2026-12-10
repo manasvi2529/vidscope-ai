@@ -10,13 +10,17 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from vidscope.answering.models import ContradictionLabel
 from vidscope.core.exceptions import VidScopeError
+from vidscope.knowledge.entity_resolution import normalize_surface_name
+from vidscope.knowledge.models import ConfidenceLabel, NodeType, ProvenanceType
 
 _SEMVER_RE = re.compile(
     r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)"
     r"(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?"
     r"(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$"
 )
+_RELATIONSHIP_TYPE_RE = re.compile(r"^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$")
 
 
 class EvaluationError(VidScopeError):
@@ -145,6 +149,68 @@ def _validate_unique_str_list(
     return cleaned_items
 
 
+def _validate_unique_segment_ids(
+    values: Any,
+    *,
+    field_name: str,
+    require_non_empty: bool = False,
+) -> list[int]:
+    if not isinstance(values, list):
+        raise ValueError(f"{field_name} must be a list of positive integers.")
+    out: list[int] = []
+    seen: set[int] = set()
+    for idx, raw in enumerate(values):
+        seg_id = _require_strict_int(raw, field_name=f"{field_name}[{idx}]", minimum=1)
+        if seg_id in seen:
+            raise ValueError(f"{field_name} contains duplicate segment ID {seg_id}.")
+        seen.add(seg_id)
+        out.append(seg_id)
+    if require_non_empty and not out:
+        raise ValueError(f"{field_name} must contain at least one positive integer segment ID.")
+    return out
+
+
+def _validate_relationship_type(value: Any) -> str:
+    if not isinstance(value, str):
+        raise ValueError("relationship_type must be a string.")
+    if value != value.strip():
+        raise ValueError(
+            f"relationship_type must not contain leading/trailing whitespace, got {value!r}."
+        )
+    if not value:
+        raise ValueError("relationship_type must not be empty.")
+    if len(value) > 128:
+        raise ValueError(
+            f"relationship_type exceeds maximum length of 128 characters, got {len(value)}."
+        )
+    if not _RELATIONSHIP_TYPE_RE.match(value):
+        raise ValueError(
+            "relationship_type must use normalized production lowercase snake_case vocabulary "
+            f"(e.g., 'uses', 'minimizes', 'defines', 'contrasts_with'), got {value!r}."
+        )
+    return value
+
+
+def _validate_timestamp_range(value: Any) -> tuple[float, float] | None:
+    if value is None:
+        return None
+    if not isinstance(value, (list, tuple)) or len(value) != 2:
+        raise ValueError(
+            "expected_timestamp_range_sec must be a 2-element [start_sec, end_sec] tuple or null."
+        )
+    start_sec = _require_finite_float(
+        value[0], field_name="expected_timestamp_range_sec[0]", minimum=0.0
+    )
+    end_sec = _require_finite_float(
+        value[1], field_name="expected_timestamp_range_sec[1]", minimum=0.0
+    )
+    if end_sec <= start_sec:
+        raise ValueError(
+            f"expected_timestamp_range_sec end ({end_sec}) must be strictly greater than start ({start_sec})."
+        )
+    return (start_sec, end_sec)
+
+
 class ExpectedAnswerCharacteristics(BaseModel):
     """Structured expectations describing required facts and prohibited claims."""
 
@@ -178,6 +244,7 @@ class ExpectedCitationRequirements(BaseModel):
     required_video_ids: list[str] = Field(default_factory=list)
     required_citation_ids: list[str] = Field(default_factory=list)
     allow_empty_when_abstained: bool = True
+    expected_timestamp_range_sec: tuple[float, float] | None = None
 
     @field_validator("min_citations", mode="before")
     @classmethod
@@ -195,6 +262,293 @@ class ExpectedCitationRequirements(BaseModel):
     @classmethod
     def _validate_allow_empty(cls, value: Any) -> bool:
         return _require_strict_bool(value, field_name="allow_empty_when_abstained")
+
+    @field_validator("expected_timestamp_range_sec", mode="before")
+    @classmethod
+    def _validate_expected_timestamp_range(cls, value: Any) -> tuple[float, float] | None:
+        return _validate_timestamp_range(value)
+
+
+class ContradictionAnnotationSpec(BaseModel):
+    """Strict typed ground-truth specification for candidate contradiction evaluation."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    expected_label: ContradictionLabel
+    claim_a_summary: str = ""
+    claim_b_summary: str = ""
+    segment_ids_a: list[int] = Field(default_factory=list)
+    segment_ids_b: list[int] = Field(default_factory=list)
+    video_ids_a: list[str] = Field(default_factory=list)
+    video_ids_b: list[str] = Field(default_factory=list)
+    require_cross_video: bool = True
+    notes: str | None = None
+
+    @field_validator("claim_a_summary", "claim_b_summary", mode="before")
+    @classmethod
+    def _validate_claim_summary_type(cls, value: Any, info: Any) -> str:
+        if not isinstance(value, str):
+            raise ValueError(f"{info.field_name} must be a string.")
+        return value.strip()
+
+    @field_validator("segment_ids_a", "segment_ids_b", mode="before")
+    @classmethod
+    def _validate_claim_segment_lists(cls, value: Any, info: Any) -> list[int]:
+        return _validate_unique_segment_ids(value, field_name=info.field_name)
+
+    @field_validator("video_ids_a", "video_ids_b", mode="before")
+    @classmethod
+    def _validate_claim_video_lists(cls, value: Any, info: Any) -> list[str]:
+        if value is None:
+            raise ValueError(f"{info.field_name} must be a list of strings, not null.")
+        return _validate_unique_str_list(value, field_name=info.field_name, allow_duplicates=False)
+
+    @field_validator("require_cross_video", mode="before")
+    @classmethod
+    def _validate_require_cross_video(cls, value: Any) -> bool:
+        return _require_strict_bool(value, field_name="require_cross_video")
+
+    @field_validator("notes", mode="before")
+    @classmethod
+    def _validate_notes(cls, value: Any) -> str | None:
+        if value is None:
+            return None
+        return _require_non_empty_str(value, field_name="notes")
+
+    @model_validator(mode="after")
+    def _validate_pair_integrity(self) -> "ContradictionAnnotationSpec":
+        if self.segment_ids_a and not self.video_ids_a:
+            raise ValueError("video_ids_a must be provided when segment_ids_a is non-empty.")
+        if self.segment_ids_b and not self.video_ids_b:
+            raise ValueError("video_ids_b must be provided when segment_ids_b is non-empty.")
+        if self.video_ids_a and not self.segment_ids_a:
+            raise ValueError("segment_ids_a must be provided when video_ids_a is non-empty.")
+        if self.video_ids_b and not self.segment_ids_b:
+            raise ValueError("segment_ids_b must be provided when video_ids_b is non-empty.")
+
+        if self.expected_label != ContradictionLabel.INSUFFICIENT_CONTEXT:
+            if not self.claim_a_summary or not self.claim_b_summary:
+                raise ValueError(
+                    "claim_a_summary and claim_b_summary must be non-blank for "
+                    f"label '{self.expected_label.value}'."
+                )
+            if not self.segment_ids_a or not self.segment_ids_b:
+                raise ValueError(
+                    "segment_ids_a and segment_ids_b must each reference at least one segment "
+                    f"for label '{self.expected_label.value}'."
+                )
+            if set(self.segment_ids_a) == set(self.segment_ids_b) and len(self.segment_ids_a) == 1:
+                raise ValueError(
+                    "segment_ids_a and segment_ids_b must not reference only the exact same single segment."
+                )
+            if self.require_cross_video:
+                combined_videos = set(self.video_ids_a) | set(self.video_ids_b)
+                if len(combined_videos) < 2 or (
+                    len(self.video_ids_a) == 1
+                    and len(self.video_ids_b) == 1
+                    and self.video_ids_a[0] == self.video_ids_b[0]
+                ):
+                    raise ValueError(
+                        "require_cross_video=True requires distinct source video coverage between A and B."
+                    )
+        else:
+            # Insufficient-context specs must not pose as contradictory paired assertions.
+            if self.segment_ids_a and self.segment_ids_b and self.claim_a_summary and self.claim_b_summary:
+                raise ValueError(
+                    "Insufficient context labels must not encode complete two-sided paired claims."
+                )
+        return self
+
+
+class KGEntityAnnotation(BaseModel):
+    """Typed entity/concept expectation bound to production NodeType and ProvenanceType."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    canonical_name: str
+    node_type: NodeType
+    accepted_aliases: list[str] = Field(default_factory=list)
+    provenance_type: ProvenanceType
+    supporting_segment_ids: list[int]
+
+    @field_validator("canonical_name", mode="before")
+    @classmethod
+    def _validate_canonical_name(cls, value: Any) -> str:
+        return _require_non_empty_str(value, field_name="canonical_name")
+
+    @field_validator("accepted_aliases", mode="before")
+    @classmethod
+    def _validate_aliases(cls, value: Any) -> list[str]:
+        if value is None:
+            raise ValueError("accepted_aliases must be a list of strings, not null.")
+        raw_list = _validate_unique_str_list(value, field_name="accepted_aliases", allow_duplicates=False)
+        seen_norm: set[str] = set()
+        for alias in raw_list:
+            norm = normalize_surface_name(alias)
+            if not norm or norm in seen_norm:
+                raise ValueError(f"accepted_aliases contains duplicate normalized alias '{alias}'.")
+            seen_norm.add(norm)
+        return raw_list
+
+    @field_validator("supporting_segment_ids", mode="before")
+    @classmethod
+    def _validate_supporting_segments(cls, value: Any) -> list[int]:
+        return _validate_unique_segment_ids(
+            value, field_name="supporting_segment_ids", require_non_empty=True
+        )
+
+    @model_validator(mode="after")
+    def _validate_alias_distinct_from_canonical(self) -> "KGEntityAnnotation":
+        canonical_key = normalize_surface_name(self.canonical_name)
+        if not canonical_key:
+            raise ValueError("canonical_name must contain alphanumeric characters.")
+        for alias in self.accepted_aliases:
+            if normalize_surface_name(alias) == canonical_key:
+                raise ValueError(
+                    f"accepted_aliases entry '{alias}' normalizes identically to canonical_name '{self.canonical_name}'."
+                )
+        return self
+
+
+class KGRelationshipAnnotation(BaseModel):
+    """Typed directed relationship specification aligned with ExtractedEdgeCandidate."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    source_canonical_name: str
+    source_type: NodeType
+    relationship_type: str
+    target_canonical_name: str
+    target_type: NodeType
+    provenance_type: ProvenanceType
+    allowed_confidence_labels: list[ConfidenceLabel] = Field(default_factory=list)
+    supporting_segment_ids: list[int] = Field(default_factory=list)
+
+    @field_validator("source_canonical_name", "target_canonical_name", mode="before")
+    @classmethod
+    def _validate_endpoint_names(cls, value: Any, info: Any) -> str:
+        return _require_non_empty_str(value, field_name=info.field_name)
+
+    @field_validator("relationship_type", mode="before")
+    @classmethod
+    def _validate_rel_type(cls, value: Any) -> str:
+        return _validate_relationship_type(value)
+
+    @field_validator("allowed_confidence_labels", mode="after")
+    @classmethod
+    def _dedupe_validate_conf(cls, value: list[ConfidenceLabel]) -> list[ConfidenceLabel]:
+        if len(set(value)) != len(value):
+            raise ValueError("allowed_confidence_labels must not contain duplicates.")
+        return value
+
+    @field_validator("supporting_segment_ids", mode="before")
+    @classmethod
+    def _validate_supporting_segments(cls, value: Any) -> list[int]:
+        return _validate_unique_segment_ids(value, field_name="supporting_segment_ids")
+
+    @model_validator(mode="after")
+    def _validate_relationship_integrity(self) -> "KGRelationshipAnnotation":
+        src_key = normalize_surface_name(self.source_canonical_name)
+        tgt_key = normalize_surface_name(self.target_canonical_name)
+        if not src_key or not tgt_key:
+            raise ValueError("source_canonical_name and target_canonical_name must normalize non-empty.")
+        if src_key == tgt_key and self.source_type == self.target_type:
+            raise ValueError("KGRelationshipAnnotation cannot represent a self-loop edge.")
+        if self.provenance_type == ProvenanceType.MODEL_INFERRED and self.allowed_confidence_labels:
+            if set(self.allowed_confidence_labels) != {ConfidenceLabel.INFERRED_ONLY}:
+                raise ValueError(
+                    "model_inferred relationships may only permit ConfidenceLabel.INFERRED_ONLY."
+                )
+        return self
+
+
+class KGForbiddenMergeSpec(BaseModel):
+    """Typed prohibition preventing unsafe canonical merging of distinct concepts."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name_a: str
+    node_type_a: NodeType
+    name_b: str
+    node_type_b: NodeType
+
+    @field_validator("name_a", "name_b", mode="before")
+    @classmethod
+    def _validate_names(cls, value: Any, info: Any) -> str:
+        return _require_non_empty_str(value, field_name=info.field_name)
+
+    @model_validator(mode="after")
+    def _validate_distinct_endpoints(self) -> "KGForbiddenMergeSpec":
+        key_a = normalize_surface_name(self.name_a)
+        key_b = normalize_surface_name(self.name_b)
+        if not key_a or not key_b:
+            raise ValueError("Forbidden merge names must normalize to non-empty keys.")
+        if key_a == key_b and self.node_type_a == self.node_type_b:
+            raise ValueError("Forbidden merge cannot compare identical canonical key and node type.")
+        return self
+
+
+class KGAnnotationSpec(BaseModel):
+    """Structured knowledge-graph gold annotations scoped to an evaluation example."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    expected_entities: list[KGEntityAnnotation] = Field(default_factory=list)
+    expected_relationships: list[KGRelationshipAnnotation] = Field(default_factory=list)
+    forbidden_relationships: list[KGRelationshipAnnotation] = Field(default_factory=list)
+    forbidden_merges: list[KGForbiddenMergeSpec] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _validate_kg_consistency(self) -> "KGAnnotationSpec":
+        entity_keys: set[tuple[str, NodeType]] = set()
+        for ent in self.expected_entities:
+            key = (normalize_surface_name(ent.canonical_name), ent.node_type)
+            if key in entity_keys:
+                raise ValueError(
+                    f"Duplicate entity '{ent.canonical_name}' ({ent.node_type.value}) in expected_entities."
+                )
+            entity_keys.add(key)
+
+        seen_edges: set[tuple[str, NodeType, str, str, NodeType, ProvenanceType]] = set()
+        for rel in self.expected_relationships:
+            if not rel.supporting_segment_ids:
+                raise ValueError(
+                    f"expected_relationships entry '{rel.source_canonical_name} -> {rel.target_canonical_name}' "
+                    "must reference at least one supporting_segment_id."
+                )
+            if not rel.allowed_confidence_labels:
+                raise ValueError(
+                    f"expected_relationships entry '{rel.source_canonical_name} -> {rel.target_canonical_name}' "
+                    "must specify allowed_confidence_labels."
+                )
+            src_key = (normalize_surface_name(rel.source_canonical_name), rel.source_type)
+            tgt_key = (normalize_surface_name(rel.target_canonical_name), rel.target_type)
+            if src_key not in entity_keys:
+                raise ValueError(
+                    f"Relationship source '{rel.source_canonical_name}' ({rel.source_type.value}) "
+                    "is not declared in expected_entities."
+                )
+            if tgt_key not in entity_keys:
+                raise ValueError(
+                    f"Relationship target '{rel.target_canonical_name}' ({rel.target_type.value}) "
+                    "is not declared in expected_entities."
+                )
+            edge_sig = (
+                src_key[0],
+                src_key[1],
+                rel.relationship_type,
+                tgt_key[0],
+                tgt_key[1],
+                rel.provenance_type,
+            )
+            if edge_sig in seen_edges:
+                raise ValueError(
+                    f"Duplicate expected relationship: {rel.source_canonical_name} "
+                    f"-[{rel.relationship_type}]-> {rel.target_canonical_name}."
+                )
+            seen_edges.add(edge_sig)
+
+        return self
 
 
 class EvaluationExample(BaseModel):
@@ -218,6 +572,8 @@ class EvaluationExample(BaseModel):
         default_factory=ExpectedCitationRequirements
     )
     annotation_status: AnnotationStatus
+    contradiction_spec: ContradictionAnnotationSpec | None = None
+    kg_spec: KGAnnotationSpec | None = None
 
     @field_validator("example_id", "question", mode="before")
     @classmethod
@@ -289,15 +645,83 @@ class EvaluationExample(BaseModel):
 
     @model_validator(mode="after")
     def _validate_cross_field_consistency(self) -> "EvaluationExample":
+        relevant_set = set(self.relevant_segment_ids)
+
         if self.relevance_grades:
             positive_graded = {seg_id for seg_id, grade in self.relevance_grades.items() if grade > 0}
-            relevant_set = set(self.relevant_segment_ids)
             missing_from_relevant = sorted(positive_graded - relevant_set)
             if missing_from_relevant:
                 raise ValueError(
                     "Segments with positive relevance_grades must appear in relevant_segment_ids; "
                     f"missing: {missing_from_relevant}."
                 )
+
+        if self.contradiction_spec is not None:
+            spec = self.contradiction_spec
+            missing_a = sorted(set(spec.segment_ids_a) - relevant_set)
+            missing_b = sorted(set(spec.segment_ids_b) - relevant_set)
+            if missing_a or missing_b:
+                raise ValueError(
+                    "contradiction_spec segment IDs must be included in relevant_segment_ids; "
+                    f"missing A={missing_a}, B={missing_b}."
+                )
+
+            if self.selected_video_ids:
+                selected_set = set(self.selected_video_ids)
+                outside_videos = sorted(
+                    (set(spec.video_ids_a) | set(spec.video_ids_b)) - selected_set
+                )
+                if outside_videos:
+                    raise ValueError(
+                        "contradiction_spec video IDs must belong to selected_video_ids; "
+                        f"unexpected: {outside_videos}."
+                    )
+
+            if self.expected_abstention:
+                if spec.expected_label != ContradictionLabel.INSUFFICIENT_CONTEXT:
+                    raise ValueError(
+                        "expected_abstention=True requires expected_label='Insufficient context' "
+                        f"when contradiction_spec is present, got '{spec.expected_label.value}'."
+                    )
+                if (
+                    spec.segment_ids_a
+                    or spec.segment_ids_b
+                    or spec.claim_a_summary
+                    or spec.claim_b_summary
+                ):
+                    raise ValueError(
+                        "expected_abstention=True must not coexist with paired claim evidence or summaries."
+                    )
+            elif spec.expected_label == ContradictionLabel.INSUFFICIENT_CONTEXT:
+                if spec.segment_ids_a or spec.segment_ids_b:
+                    raise ValueError(
+                        "Insufficient context contradiction_spec must not attach paired claim_a/claim_b segment IDs."
+                    )
+
+        if self.kg_spec is not None:
+            kg = self.kg_spec
+            if self.expected_abstention and (kg.expected_entities or kg.expected_relationships):
+                raise ValueError(
+                    "expected_abstention=True must not coexist with expected KG entities or relationships."
+                )
+
+            for ent in kg.expected_entities:
+                missing_ent = sorted(set(ent.supporting_segment_ids) - relevant_set)
+                if missing_ent:
+                    raise ValueError(
+                        f"KG entity '{ent.canonical_name}' references supporting_segment_ids "
+                        f"outside relevant_segment_ids: {missing_ent}."
+                    )
+
+            for rel in kg.expected_relationships + kg.forbidden_relationships:
+                missing_rel = sorted(set(rel.supporting_segment_ids) - relevant_set)
+                if missing_rel:
+                    raise ValueError(
+                        f"KG relationship '{rel.source_canonical_name} -[{rel.relationship_type}]-> "
+                        f"{rel.target_canonical_name}' references supporting_segment_ids "
+                        f"outside relevant_segment_ids: {missing_rel}."
+                    )
+
         return self
 
 
@@ -513,6 +937,7 @@ class CitationEvaluationResult(BaseModel):
 __all__ = [
     "AnnotationStatus",
     "CitationEvaluationResult",
+    "ContradictionAnnotationSpec",
     "DatasetLoadError",
     "DatasetValidationError",
     "DifficultyLevel",
@@ -522,6 +947,10 @@ __all__ = [
     "EvaluationExample",
     "ExpectedAnswerCharacteristics",
     "ExpectedCitationRequirements",
+    "KGAnnotationSpec",
+    "KGEntityAnnotation",
+    "KGForbiddenMergeSpec",
+    "KGRelationshipAnnotation",
     "MetricResult",
     "RetrievalMethod",
     "RetrievalResult",

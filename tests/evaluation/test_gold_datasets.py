@@ -46,6 +46,7 @@ _VERIFIED_NEON_SNAPSHOT: dict[str, frozenset[int]] = {
             1797,
             1858,
             1859,
+            1860,
             1865,
             1885,
             1886,
@@ -79,6 +80,7 @@ _VERIFIED_NEON_SNAPSHOT: dict[str, frozenset[int]] = {
             2335,
             2340,
             2341,
+            2363,
             2364,
             2365,
             2367,
@@ -126,6 +128,9 @@ _VERIFIED_NEON_SNAPSHOT: dict[str, frozenset[int]] = {
             2529,
             2533,
             2534,
+            2536,
+            2537,
+            2538,
             2539,
             2540,
             2541,
@@ -134,6 +139,7 @@ _VERIFIED_NEON_SNAPSHOT: dict[str, frozenset[int]] = {
             2594,
             2596,
             2597,
+            2598,
             2602,
             2603,
             2604,
@@ -171,8 +177,8 @@ def test_all_three_gold_datasets_load_with_expected_counts_and_versions(
     dataset = load_dataset(dataset_path)
     info = inspect_dataset_version(dataset_path)
 
-    assert dataset.version == "1.0.0"
-    assert info.version == "1.0.0"
+    assert dataset.version == "1.1.0"
+    assert info.version == "1.1.0"
     assert dataset.description.strip()
     assert len(dataset.examples) == expected_total
     assert info.example_count == expected_total
@@ -235,10 +241,12 @@ def test_pending_examples_never_counted_as_gold_and_unsupported_categories_handl
         for ex in ds.examples:
             if ex.annotation_status == AnnotationStatus.NEEDS_ANNOTATION:
                 assert ex.example_id not in verified_ids
-                # Pending placeholders must never fabricate gold segments or citation labels
+                # Pending placeholders must never fabricate gold segments, specs, or citation labels
                 assert ex.relevant_segment_ids == []
                 assert ex.expected_abstention is True
                 assert ex.expected_citation_requirements.required_citation_ids == []
+                assert ex.contradiction_spec is None
+                assert ex.kg_spec is None
 
     # Candidate contradiction remains unverified on coherent 3Blue1Brown corpus (never invented)
     qa_verified_cats = {ex.category for ex in _verified_gold_examples(qa_ds)}
@@ -317,4 +325,31 @@ def test_kg_and_contradiction_dataset_labels_match_domain_enums() -> None:
                     pt_val = part.split(":", 1)[1].strip()
                     assert pt_val in valid_provenance_types
         assert has_provenance_or_entity
+
+
+def test_backfilled_typed_specs_and_vg13_timestamp_range_populated_cleanly() -> None:
+    qa_ds = load_dataset(_DATASETS_DIR / "vidscope_gold_v1.json")
+    by_id = {ex.example_id: ex for ex in qa_ds.examples}
+    vg13 = by_id["VG-13"]
+    assert vg13.expected_citation_requirements.expected_timestamp_range_sec == pytest.approx(
+        (1055.76, 1067.4)
+    )
+    assert by_id["VG-01"].expected_citation_requirements.expected_timestamp_range_sec is None
+    assert by_id["VG-01"].contradiction_spec is None
+    assert by_id["VG-01"].kg_spec is None
+
+    contra_ds = load_dataset(_DATASETS_DIR / "vidscope_contradictions_v1.json")
+    for ex in _verified_gold_examples(contra_ds):
+        assert ex.contradiction_spec is not None
+        assert ex.kg_spec is None
+        for sid in ex.contradiction_spec.segment_ids_a:
+            assert sid in _VERIFIED_NEON_SNAPSHOT[ex.contradiction_spec.video_ids_a[0]]
+        for sid in ex.contradiction_spec.segment_ids_b:
+            assert sid in _VERIFIED_NEON_SNAPSHOT[ex.contradiction_spec.video_ids_b[0]]
+
+    kg_ds = load_dataset(_DATASETS_DIR / "vidscope_kg_gold_v1.json")
+    for ex in _verified_gold_examples(kg_ds):
+        assert ex.kg_spec is not None
+        assert ex.contradiction_spec is None
+        assert len(ex.kg_spec.expected_entities) >= 2
 

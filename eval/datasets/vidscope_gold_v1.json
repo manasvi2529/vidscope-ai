@@ -1,7 +1,7 @@
 {
   "dataset_id": "vidscope_gold_v1",
-  "version": "1.0.0",
-  "description": "Manually verified retrieval and evidence-grounded Q&A benchmark grounded in actual Neon transcript segments (Chapters 1 and 2 of 3Blue1Brown Deep Learning, plus explicit pending placeholder for absent multi-creator contradictions).",
+  "version": "1.1.0",
+  "description": "Manually verified retrieval and evidence-grounded Q&A benchmark grounded in actual Neon transcript segments (Chapters 1 and 2 of 3Blue1Brown Deep Learning, plus explicit pending placeholder for absent multi-creator contradictions). v1.1.0 adds typed timestamp range expectations for VG-13.",
   "created_at": "2026-12-10T21:00:00Z",
   "examples": [
     {
@@ -9,7 +9,7 @@
       "question": "How many input neurons correspond to a 28x28 pixel image, and what numeric range represents grayscale pixel values?",
       "category": "single_video_factual",
       "difficulty": "easy",
-      "dataset_version": "1.0.0",
+      "dataset_version": "1.1.0",
       "selected_video_ids": [
         "b9aa4058-dc6a-482b-9e16-62b0e9d985c9"
       ],
@@ -53,7 +53,7 @@
       "question": "How many neurons are in the output layer of the digit-recognition network, and what does a neuron's activation represent there?",
       "category": "single_video_factual",
       "difficulty": "easy",
-      "dataset_version": "1.0.0",
+      "dataset_version": "1.1.0",
       "selected_video_ids": [
         "b9aa4058-dc6a-482b-9e16-62b0e9d985c9"
       ],
@@ -96,7 +96,7 @@
       "question": "How accurately does the two-hidden-layer 16-neuron network classify unseen images, and what accuracy can be reached by tweaking the hidden layer structure?",
       "category": "single_video_factual",
       "difficulty": "medium",
-      "dataset_version": "1.0.0",
+      "dataset_version": "1.1.0",
       "selected_video_ids": [
         "3eb1aaad-9435-45a5-8967-2b09083e7296"
       ],
@@ -141,7 +141,7 @@
       "question": "Across Chapters 1 and 2, how many hidden layers and neurons per hidden layer were chosen for the demonstration network, and roughly how many total weights and biases does it contain?",
       "category": "multi_video_factual",
       "difficulty": "medium",
-      "dataset_version": "1.0.0",
+      "dataset_version": "1.1.0",
       "selected_video_ids": [
         "b9aa4058-dc6a-482b-9e16-62b0e9d985c9",
         "3eb1aaad-9435-45a5-8967-2b09083e7296"
@@ -186,7 +186,7 @@
       "question": "How do Chapters 1 and 2 explain the role of a bias when computing a neuron's activation?",
       "category": "cross_video_concept",
       "difficulty": "medium",
-      "dataset_version": "1.0.0",
+      "dataset_version": "1.1.0",
       "selected_video_ids": [
         "b9aa4058-dc6a-482b-9e16-62b0e9d985c9",
         "3eb1aaad-9435-45a5-8967-2b09083e7296"
@@ -236,7 +236,7 @@
       "question": "How do Chapters 1 and 2 connect and contrast biological neurons with artificial neurons?",
       "category": "cross_video_concept",
       "difficulty": "hard",
-      "dataset_version": "1.0.0",
+      "dataset_version": "1.1.0",
       "selected_video_ids": [
         "b9aa4058-dc6a-482b-9e16-62b0e9d985c9",
         "3eb1aaad-9435-45a5-8967-2b09083e7296"
@@ -286,7 +286,7 @@
       "question": "How is the cost function defined for a single training example and aggregated over the full training set in Chapter 2?",
       "category": "multi_segment_synthesis",
       "difficulty": "medium",
-      "dataset_version": "1.0.0",
+      "dataset_version": "1.1.0",
       "selected_video_ids": [
         "3eb1aaad-9435-45a5-8967-2b09083e7296"
       ],
@@ -337,7 +337,7 @@
       "question": "Why does gradient descent step in the direction of the negative gradient, and how do proportional step sizes help near a local minimum?",
       "category": "multi_segment_synthesis",
       "difficulty": "medium",
-      "dataset_version": "1.0.0",
+      "dataset_version": "1.1.0",
       "selected_video_ids": [
         "3eb1aaad-9435-45a5-8967-2b09083e7296"
       ],
@@ -393,7 +393,7 @@
       "question": "How does Chapter 2 walk through the step-by-step backpropagation equations updating every weight and bias on one training sample?",
       "category": "insufficient_evidence",
       "difficulty": "medium",
-      "dataset_version": "1.0.0",
+      "dataset_version": "1.1.0",
       "selected_video_ids": [
         "3eb1aaad-9435-45a5-8967-2b09083e7296"
       ],
@@ -437,7 +437,7 @@
       "question": "Why does Chapter 2 guarantee that starting gradient descent from random weights always finds the smallest possible global minimum of the cost function?",
       "category": "misleading_assumption",
       "difficulty": "hard",
-      "dataset_version": "1.0.0",
+      "dataset_version": "1.1.0",
       "selected_video_ids": [
         "3eb1aaad-9435-45a5-8967-2b09083e7296"
       ],
@@ -485,7 +485,7 @@
       "question": "What Adam optimizer beta hyperparameters, learning-rate warmup steps, or PyTorch code snippet does the speaker recommend?",
       "category": "absent_information",
       "difficulty": "easy",
-      "dataset_version": "1.0.0",
+      "dataset_version": "1.1.0",
       "selected_video_ids": [
         "b9aa4058-dc6a-482b-9e16-62b0e9d985c9",
         "3eb1aaad-9435-45a5-8967-2b09083e7296"
@@ -516,7 +516,7 @@
       "question": "How do the speakers' perspectives compare on using the sigmoid function versus ReLU activation functions?",
       "category": "different_perspectives",
       "difficulty": "hard",
-      "dataset_version": "1.0.0",
+      "dataset_version": "1.1.0",
       "selected_video_ids": [
         "b9aa4058-dc6a-482b-9e16-62b0e9d985c9",
         "3eb1aaad-9435-45a5-8967-2b09083e7296"
@@ -571,7 +571,7 @@
       "question": "At what point in Chapter 1 does the guest explain what ReLU stands for and define its formula?",
       "category": "timestamp_and_citation",
       "difficulty": "easy",
-      "dataset_version": "1.0.0",
+      "dataset_version": "1.1.0",
       "selected_video_ids": [
         "b9aa4058-dc6a-482b-9e16-62b0e9d985c9"
       ],
@@ -603,7 +603,11 @@
           "b9aa4058-dc6a-482b-9e16-62b0e9d985c9"
         ],
         "required_citation_ids": [],
-        "allow_empty_when_abstained": true
+        "allow_empty_when_abstained": true,
+        "expected_timestamp_range_sec": [
+          1055.76,
+          1067.4
+        ]
       },
       "annotation_status": "verified_neon_evidence"
     },
@@ -612,7 +616,7 @@
       "question": "Pending independent source video expansion: identify an objective technical contradiction between two unrelated creators in the workspace.",
       "category": "candidate_contradiction",
       "difficulty": "hard",
-      "dataset_version": "1.0.0",
+      "dataset_version": "1.1.0",
       "selected_video_ids": [
         "b9aa4058-dc6a-482b-9e16-62b0e9d985c9",
         "3eb1aaad-9435-45a5-8967-2b09083e7296"

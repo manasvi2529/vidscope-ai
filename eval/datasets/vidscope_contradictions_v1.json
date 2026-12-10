@@ -1,7 +1,7 @@
 {
   "dataset_id": "vidscope_contradictions_v1",
-  "version": "1.0.0",
-  "description": "Manually verified contradiction-classification benchmark distinguishing genuine disagreements from historical/pedagogical context shifts, compatible restatements, differing research perspectives, and absent evidence. Positive factual contradictions remain explicitly marked needs_annotation because the two stored 3Blue1Brown chapters contain no true factual conflict.",
+  "version": "1.1.0",
+  "description": "Manually verified contradiction-classification benchmark distinguishing genuine disagreements from historical/pedagogical context shifts, compatible restatements, differing research perspectives, and absent evidence. Positive factual contradictions remain explicitly marked needs_annotation because the two stored 3Blue1Brown chapters contain no true factual conflict. v1.1.0 adds typed contradiction_spec pairs.",
   "created_at": "2026-12-10T21:00:00Z",
   "examples": [
     {
@@ -9,7 +9,7 @@
       "question": "Does Lisha Li stating that few modern networks use sigmoid contradict Chapter 1 introducing sigmoid or Chapter 2 mentioning sigmoid or ReLU?",
       "category": "different_perspectives",
       "difficulty": "hard",
-      "dataset_version": "1.0.0",
+      "dataset_version": "1.1.0",
       "selected_video_ids": [
         "b9aa4058-dc6a-482b-9e16-62b0e9d985c9",
         "3eb1aaad-9435-45a5-8967-2b09083e7296"
@@ -53,14 +53,37 @@
         "required_citation_ids": [],
         "allow_empty_when_abstained": true
       },
-      "annotation_status": "verified_neon_evidence"
+      "annotation_status": "verified_neon_evidence",
+      "contradiction_spec": {
+        "expected_label": "Different context",
+        "claim_a_summary": "Early networks used sigmoid to squish sums into [0, 1], whereas Lisha Li states modern networks rarely use sigmoid and favor ReLU because it is easier to train.",
+        "claim_b_summary": "Chapter 2 recaps composing weighted neuron sums plus bias with either sigmoid squishification or ReLU.",
+        "segment_ids_a": [
+          1990,
+          1991,
+          1993,
+          1994,
+          1995
+        ],
+        "segment_ids_b": [
+          2333
+        ],
+        "video_ids_a": [
+          "b9aa4058-dc6a-482b-9e16-62b0e9d985c9"
+        ],
+        "video_ids_b": [
+          "3eb1aaad-9435-45a5-8967-2b09083e7296"
+        ],
+        "require_cross_video": true,
+        "notes": "Reflects historical pedagogical context vs modern training preference rather than a logical contradiction."
+      }
     },
     {
       "example_id": "CONTRA-02",
       "question": "Does Chapter 2 observing nearly random second-layer weights contradict Chapter 1 framing hidden layers around edge and loop detectors?",
       "category": "different_perspectives",
       "difficulty": "hard",
-      "dataset_version": "1.0.0",
+      "dataset_version": "1.1.0",
       "selected_video_ids": [
         "b9aa4058-dc6a-482b-9e16-62b0e9d985c9",
         "3eb1aaad-9435-45a5-8967-2b09083e7296"
@@ -68,6 +91,7 @@
       "relevant_segment_ids": [
         1858,
         1859,
+        1860,
         2340,
         2341,
         2529,
@@ -80,6 +104,7 @@
       "relevance_grades": {
         "1858": 2,
         "1859": 2,
+        "1860": 2,
         "2340": 1,
         "2341": 1,
         "2529": 2,
@@ -92,7 +117,7 @@
       "expected_answer_characteristics": {
         "required_facts": [
           "target_label: Different context",
-          "claim_a: Edges and loops were explicitly introduced as a motivational intuition/hope (video b9aa4058 seg 1858-1859; video 3eb1aaad seg 2340-2341, 2529)",
+          "claim_a: Edges and loops were explicitly introduced as a motivational intuition/hope (video b9aa4058 seg 1858-1860; video 3eb1aaad seg 2340-2341, 2529)",
           "claim_b: Actual learned weights in this plain vanilla network look almost random with loose central patterns (video 3eb1aaad seg 2533-2541)",
           "Distinction compares hypothetical design motivation against empirical inspection of one trained model rather than contradicting earlier factual claims"
         ],
@@ -100,7 +125,7 @@
           "target_label: Potential contradiction",
           "Chapter 1 falsified its own math"
         ],
-        "notes": "Negative-control pair testing Motivational Hypothesis vs Empirical Behavior (Ch.1 519.44s-526.91s; Ch.2 97.97s-104.67s & 842.56s-893.68s)."
+        "notes": "Negative-control pair testing Motivational Hypothesis vs Empirical Behavior (Ch.1 519.44s-530.62s; Ch.2 97.97s-104.67s & 842.56s-893.68s)."
       },
       "expected_abstention": false,
       "expected_citation_requirements": {
@@ -112,14 +137,42 @@
         "required_citation_ids": [],
         "allow_empty_when_abstained": true
       },
-      "annotation_status": "verified_neon_evidence"
+      "annotation_status": "verified_neon_evidence",
+      "contradiction_spec": {
+        "expected_label": "Different context",
+        "claim_a_summary": "Chapter 1 frames edge detection by a second-layer neuron explicitly as a motivating hope.",
+        "claim_b_summary": "Chapter 2 recalls that motivating hope and reports that trained weights in the plain vanilla network actually look almost random with loose middle patterns.",
+        "segment_ids_a": [
+          1858,
+          1859,
+          1860
+        ],
+        "segment_ids_b": [
+          2340,
+          2341,
+          2529,
+          2533,
+          2534,
+          2539,
+          2540,
+          2541
+        ],
+        "video_ids_a": [
+          "b9aa4058-dc6a-482b-9e16-62b0e9d985c9"
+        ],
+        "video_ids_b": [
+          "3eb1aaad-9435-45a5-8967-2b09083e7296"
+        ],
+        "require_cross_video": true,
+        "notes": "Contrasts motivational hypothesis against empirical inspection of one trained model rather than conflicting assertions."
+      }
     },
     {
       "example_id": "CONTRA-03",
       "question": "Are Chapter 1 describing weights and biases as 13,000 knobs and dials and Chapter 2 describing them as vector inputs to a cost function conflicting or compatible?",
       "category": "cross_video_concept",
       "difficulty": "medium",
-      "dataset_version": "1.0.0",
+      "dataset_version": "1.1.0",
       "selected_video_ids": [
         "b9aa4058-dc6a-482b-9e16-62b0e9d985c9",
         "3eb1aaad-9435-45a5-8967-2b09083e7296"
@@ -162,14 +215,37 @@
         "required_citation_ids": [],
         "allow_empty_when_abstained": true
       },
-      "annotation_status": "verified_neon_evidence"
+      "annotation_status": "verified_neon_evidence",
+      "contradiction_spec": {
+        "expected_label": "Not a contradiction",
+        "claim_a_summary": "Chapter 1 characterizes the network's roughly 13,000 weights and biases as knobs and dials that can be tweaked.",
+        "claim_b_summary": "Chapter 2 organizes those same 13,000 weights and biases into a column vector input to the cost function.",
+        "segment_ids_a": [
+          1914,
+          1915
+        ],
+        "segment_ids_b": [
+          2446,
+          2447,
+          2507,
+          2508
+        ],
+        "video_ids_a": [
+          "b9aa4058-dc6a-482b-9e16-62b0e9d985c9"
+        ],
+        "video_ids_b": [
+          "3eb1aaad-9435-45a5-8967-2b09083e7296"
+        ],
+        "require_cross_video": true,
+        "notes": "Compatible alternative descriptions of the same parameter space."
+      }
     },
     {
       "example_id": "CONTRA-04",
       "question": "How do the two recent deep-learning papers summarized by Lisha Li differ regarding random-label memorization versus structured-data optimization?",
       "category": "different_perspectives",
       "difficulty": "hard",
-      "dataset_version": "1.0.0",
+      "dataset_version": "1.1.0",
       "selected_video_ids": [
         "3eb1aaad-9435-45a5-8967-2b09083e7296"
       ],
@@ -179,6 +255,7 @@
         2594,
         2596,
         2597,
+        2598,
         2602,
         2603,
         2604,
@@ -192,6 +269,7 @@
         "2594": 1,
         "2596": 2,
         "2597": 2,
+        "2598": 2,
         "2602": 2,
         "2603": 1,
         "2604": 2,
@@ -220,14 +298,43 @@
         "required_citation_ids": [],
         "allow_empty_when_abstained": true
       },
-      "annotation_status": "verified_neon_evidence"
+      "annotation_status": "verified_neon_evidence",
+      "contradiction_spec": {
+        "expected_label": "Different perspectives",
+        "claim_a_summary": "First paper reached matching training accuracy on randomly shuffled labels by memorizing the random data.",
+        "claim_b_summary": "Follow-up ICML paper (noted as not strictly a rebuttal) found optimization behaves differently: rapid convergence on structured data vs. slow linear progress on random labels.",
+        "segment_ids_a": [
+          2591,
+          2593,
+          2594,
+          2596,
+          2597,
+          2598
+        ],
+        "segment_ids_b": [
+          2602,
+          2603,
+          2604,
+          2605,
+          2608,
+          2610
+        ],
+        "video_ids_a": [
+          "3eb1aaad-9435-45a5-8967-2b09083e7296"
+        ],
+        "video_ids_b": [
+          "3eb1aaad-9435-45a5-8967-2b09083e7296"
+        ],
+        "require_cross_video": false,
+        "notes": "Single-video interview discussing two complementary research papers; segment IDs strictly restricted to verified relevant_segment_ids."
+      }
     },
     {
       "example_id": "CONTRA-05",
       "question": "Do the two videos disagree on whether Adam or RMSProp outperforms plain stochastic gradient descent?",
       "category": "insufficient_evidence",
       "difficulty": "medium",
-      "dataset_version": "1.0.0",
+      "dataset_version": "1.1.0",
       "selected_video_ids": [
         "b9aa4058-dc6a-482b-9e16-62b0e9d985c9",
         "3eb1aaad-9435-45a5-8967-2b09083e7296"
@@ -252,14 +359,25 @@
         "required_citation_ids": [],
         "allow_empty_when_abstained": true
       },
-      "annotation_status": "verified_neon_evidence"
+      "annotation_status": "verified_neon_evidence",
+      "contradiction_spec": {
+        "expected_label": "Insufficient context",
+        "claim_a_summary": "",
+        "claim_b_summary": "",
+        "segment_ids_a": [],
+        "segment_ids_b": [],
+        "video_ids_a": [],
+        "video_ids_b": [],
+        "require_cross_video": false,
+        "notes": "Verified absent across all 592 ingested segments; abstention expected with no fabricated claim pair."
+      }
     },
     {
       "example_id": "CONTRA-06",
       "question": "Pending independent conflicting video ingestion: evaluate a verified factual contradiction across distinct sources.",
       "category": "candidate_contradiction",
       "difficulty": "hard",
-      "dataset_version": "1.0.0",
+      "dataset_version": "1.1.0",
       "selected_video_ids": [],
       "relevant_segment_ids": [],
       "relevance_grades": {},
@@ -275,7 +393,8 @@
         "required_citation_ids": [],
         "allow_empty_when_abstained": true
       },
-      "annotation_status": "needs_annotation"
+      "annotation_status": "needs_annotation",
+      "contradiction_spec": null
     }
   ]
 }
