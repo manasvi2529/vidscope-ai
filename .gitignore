@@ -1,0 +1,28 @@
+# Environments & secrets
+.env
+.env.*
+!.env.example
+.neon
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+
+# Local data & logs
+*.db
+*.sqlite3
+logs/
+tmp/
+temp/
+
+# IDE
+.vscode/
+.idea/

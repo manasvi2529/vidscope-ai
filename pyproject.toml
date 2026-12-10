@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vidscope"
+version = "0.1.0"
+description = "VIDSCOPE AI - Multi-Video Intelligence and Evidence Analysis Platform"
+requires-python = ">=3.11"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-ra -v"
+markers = [
+    "integration: marks tests requiring live Neon Postgres or YouTube network access",
+]
