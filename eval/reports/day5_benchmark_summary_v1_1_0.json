@@ -1,0 +1,328 @@
+{
+  "benchmark_id": "vidscope_day5_phase3f_baseline",
+  "component_provenance": {
+    "answer_and_citation": "unavailable",
+    "contradiction": "unavailable",
+    "knowledge_graph": "unavailable",
+    "retrieval_hybrid": "unavailable",
+    "retrieval_keyword": "actual_application_output",
+    "retrieval_semantic": "unavailable"
+  },
+  "datasets": {
+    "vidscope_contradictions_v1": {
+      "dataset_checksum_sha256": "1dd9852807112a4c48b5b845b1ddd0976114999befd9a6e406c1bf96aceda273",
+      "dataset_version": "1.1.0",
+      "keyword_baseline_report_json": "eval/reports/keyword_live_vidscope_contradictions_v1_v1_1_0.json",
+      "keyword_baseline_report_md": "eval/reports/keyword_live_vidscope_contradictions_v1_v1_1_0.md",
+      "keyword_category_breakdown": {
+        "cross_video_concept": {
+          "retrieval.mrr": 0.0,
+          "retrieval.ndcg@1": 0.0,
+          "retrieval.recall@1": 0.0
+        },
+        "different_perspectives": {
+          "retrieval.mrr": 0.166667,
+          "retrieval.ndcg@1": 0.0,
+          "retrieval.recall@1": 0.0
+        }
+      },
+      "keyword_deterministic_digest": "0ca809a328ab3a0fdbfe98c0d6c46811d1416131edd4b1197173f927d3858264",
+      "keyword_difficulty_breakdown": {
+        "hard": {
+          "retrieval.mrr": 0.166667,
+          "retrieval.ndcg@1": 0.0,
+          "retrieval.recall@1": 0.0
+        },
+        "medium": {
+          "retrieval.mrr": 0.0,
+          "retrieval.ndcg@1": 0.0,
+          "retrieval.recall@1": 0.0
+        }
+      },
+      "keyword_evaluated_count": 4,
+      "keyword_example_latencies_ms": {
+        "CONTRA-01": {
+          "latency_ms": 969.496,
+          "retrieved_count": 4
+        },
+        "CONTRA-02": {
+          "latency_ms": 964.462,
+          "retrieved_count": 0
+        },
+        "CONTRA-03": {
+          "latency_ms": 966.637,
+          "retrieved_count": 0
+        },
+        "CONTRA-04": {
+          "latency_ms": 641.352,
+          "retrieved_count": 0
+        },
+        "CONTRA-05": {
+          "latency_ms": 960.519,
+          "retrieved_count": 0
+        }
+      },
+      "keyword_metrics": {
+        "capped_recall@1": 0.0,
+        "capped_recall@10": 0.083333,
+        "capped_recall@3": 0.166667,
+        "capped_recall@5": 0.1,
+        "mrr": 0.125,
+        "ndcg@1": 0.0,
+        "ndcg@10": 0.100642,
+        "ndcg@3": 0.13268,
+        "ndcg@5": 0.105083,
+        "precision@1": 0.0,
+        "precision@10": 0.05,
+        "precision@3": 0.166667,
+        "precision@5": 0.1,
+        "recall@1": 0.0,
+        "recall@10": 0.083333,
+        "recall@3": 0.083333,
+        "recall@5": 0.083333
+      },
+      "keyword_scope_validated": true,
+      "keyword_skipped_count": 2,
+      "total_examples": 6
+    },
+    "vidscope_gold_v1": {
+      "dataset_checksum_sha256": "7175fef60ed8d0d66f26e518c333644f745a58cfdc3a21b5838c26ad3ca66b1a",
+      "dataset_version": "1.1.0",
+      "keyword_baseline_report_json": "eval/reports/keyword_live_vidscope_gold_v1_v1_1_0.json",
+      "keyword_baseline_report_md": "eval/reports/keyword_live_vidscope_gold_v1_v1_1_0.md",
+      "keyword_category_breakdown": {
+        "cross_video_concept": {
+          "retrieval.mrr": 0.0,
+          "retrieval.ndcg@1": 0.0,
+          "retrieval.recall@1": 0.0
+        },
+        "different_perspectives": {
+          "retrieval.mrr": 0.0,
+          "retrieval.ndcg@1": 0.0,
+          "retrieval.recall@1": 0.0
+        },
+        "insufficient_evidence": {
+          "retrieval.mrr": 0.0,
+          "retrieval.ndcg@1": 0.0,
+          "retrieval.recall@1": 0.0
+        },
+        "misleading_assumption": {
+          "retrieval.mrr": 0.0,
+          "retrieval.ndcg@1": 0.0,
+          "retrieval.recall@1": 0.0
+        },
+        "multi_segment_synthesis": {
+          "retrieval.mrr": 0.0,
+          "retrieval.ndcg@1": 0.0,
+          "retrieval.recall@1": 0.0
+        },
+        "multi_video_factual": {
+          "retrieval.mrr": 0.0,
+          "retrieval.ndcg@1": 0.0,
+          "retrieval.recall@1": 0.0
+        },
+        "single_video_factual": {
+          "retrieval.mrr": 0.0,
+          "retrieval.ndcg@1": 0.0,
+          "retrieval.recall@1": 0.0
+        },
+        "timestamp_and_citation": {
+          "retrieval.mrr": 0.0,
+          "retrieval.ndcg@1": 0.0,
+          "retrieval.recall@1": 0.0
+        }
+      },
+      "keyword_deterministic_digest": "2c3085665201ddd3c9715757a4cb5ab05e5ebd8c4522cf6e5763b9f28caf44c3",
+      "keyword_difficulty_breakdown": {
+        "easy": {
+          "retrieval.mrr": 0.0,
+          "retrieval.ndcg@1": 0.0,
+          "retrieval.recall@1": 0.0
+        },
+        "hard": {
+          "retrieval.mrr": 0.0,
+          "retrieval.ndcg@1": 0.0,
+          "retrieval.recall@1": 0.0
+        },
+        "medium": {
+          "retrieval.mrr": 0.0,
+          "retrieval.ndcg@1": 0.0,
+          "retrieval.recall@1": 0.0
+        }
+      },
+      "keyword_evaluated_count": 12,
+      "keyword_example_latencies_ms": {
+        "VG-01": {
+          "latency_ms": 2236.63,
+          "retrieved_count": 0
+        },
+        "VG-02": {
+          "latency_ms": 641.197,
+          "retrieved_count": 0
+        },
+        "VG-03": {
+          "latency_ms": 644.416,
+          "retrieved_count": 0
+        },
+        "VG-04": {
+          "latency_ms": 966.785,
+          "retrieved_count": 0
+        },
+        "VG-05": {
+          "latency_ms": 1392.7,
+          "retrieved_count": 0
+        },
+        "VG-06": {
+          "latency_ms": 963.707,
+          "retrieved_count": 0
+        },
+        "VG-07": {
+          "latency_ms": 638.585,
+          "retrieved_count": 0
+        },
+        "VG-08": {
+          "latency_ms": 639.227,
+          "retrieved_count": 0
+        },
+        "VG-09": {
+          "latency_ms": 642.049,
+          "retrieved_count": 0
+        },
+        "VG-10": {
+          "latency_ms": 959.519,
+          "retrieved_count": 0
+        },
+        "VG-11": {
+          "latency_ms": 970.985,
+          "retrieved_count": 0
+        },
+        "VG-12": {
+          "latency_ms": 966.45,
+          "retrieved_count": 0
+        },
+        "VG-13": {
+          "latency_ms": 641.569,
+          "retrieved_count": 0
+        }
+      },
+      "keyword_metrics": {
+        "capped_recall@1": 0.0,
+        "capped_recall@10": 0.0,
+        "capped_recall@3": 0.0,
+        "capped_recall@5": 0.0,
+        "mrr": 0.0,
+        "ndcg@1": 0.0,
+        "ndcg@10": 0.0,
+        "ndcg@3": 0.0,
+        "ndcg@5": 0.0,
+        "precision@1": 0.0,
+        "precision@10": 0.0,
+        "precision@3": 0.0,
+        "precision@5": 0.0,
+        "recall@1": 0.0,
+        "recall@10": 0.0,
+        "recall@3": 0.0,
+        "recall@5": 0.0
+      },
+      "keyword_scope_validated": true,
+      "keyword_skipped_count": 2,
+      "total_examples": 14
+    },
+    "vidscope_kg_gold_v1": {
+      "dataset_checksum_sha256": "b2f9bc6d6896b12d58c0ca3c14e334593899db16a31fb9a04958673260dbe8b0",
+      "dataset_version": "1.1.0",
+      "keyword_baseline_report_json": "eval/reports/keyword_live_vidscope_kg_gold_v1_v1_1_0.json",
+      "keyword_baseline_report_md": "eval/reports/keyword_live_vidscope_kg_gold_v1_v1_1_0.md",
+      "keyword_category_breakdown": {
+        "cross_video_concept": {
+          "retrieval.mrr": 0.0,
+          "retrieval.ndcg@1": 0.0,
+          "retrieval.recall@1": 0.0
+        },
+        "multi_segment_synthesis": {
+          "retrieval.mrr": 0.0,
+          "retrieval.ndcg@1": 0.0,
+          "retrieval.recall@1": 0.0
+        },
+        "single_video_factual": {
+          "retrieval.mrr": 0.0,
+          "retrieval.ndcg@1": 0.0,
+          "retrieval.recall@1": 0.0
+        }
+      },
+      "keyword_deterministic_digest": "bd0f9b5b94d32f1a513b0d90b5511ceea115fb136905570336dadae7cb605aaa",
+      "keyword_difficulty_breakdown": {
+        "easy": {
+          "retrieval.mrr": 0.0,
+          "retrieval.ndcg@1": 0.0,
+          "retrieval.recall@1": 0.0
+        },
+        "hard": {
+          "retrieval.mrr": 0.0,
+          "retrieval.ndcg@1": 0.0,
+          "retrieval.recall@1": 0.0
+        },
+        "medium": {
+          "retrieval.mrr": 0.0,
+          "retrieval.ndcg@1": 0.0,
+          "retrieval.recall@1": 0.0
+        }
+      },
+      "keyword_evaluated_count": 5,
+      "keyword_example_latencies_ms": {
+        "KG-01": {
+          "latency_ms": 648.335,
+          "retrieved_count": 0
+        },
+        "KG-02": {
+          "latency_ms": 640.413,
+          "retrieved_count": 0
+        },
+        "KG-03": {
+          "latency_ms": 968.389,
+          "retrieved_count": 0
+        },
+        "KG-04": {
+          "latency_ms": 640.002,
+          "retrieved_count": 0
+        },
+        "KG-05": {
+          "latency_ms": 640.583,
+          "retrieved_count": 0
+        }
+      },
+      "keyword_metrics": {
+        "capped_recall@1": 0.0,
+        "capped_recall@10": 0.0,
+        "capped_recall@3": 0.0,
+        "capped_recall@5": 0.0,
+        "mrr": 0.0,
+        "ndcg@1": 0.0,
+        "ndcg@10": 0.0,
+        "ndcg@3": 0.0,
+        "ndcg@5": 0.0,
+        "precision@1": 0.0,
+        "precision@10": 0.0,
+        "precision@3": 0.0,
+        "precision@5": 0.0,
+        "recall@1": 0.0,
+        "recall@10": 0.0,
+        "recall@3": 0.0,
+        "recall@5": 0.0
+      },
+      "keyword_scope_validated": true,
+      "keyword_skipped_count": 1,
+      "total_examples": 6
+    }
+  },
+  "evaluator_version": "0.5.0",
+  "generated_at_utc": "2026-12-10T17:05:51.280724Z",
+  "unavailable_reasons": {
+    "answer_and_citation": "Skipped: zero captured live AnswerResponse runs on disk; automatic Gemini generation forbidden under quota/offline policy.",
+    "contradiction": "Skipped: zero captured live ContradictionReport runs on disk; automatic Gemini generation forbidden.",
+    "knowledge_graph": "Skipped: zero captured live ExtractionBatchResult/KG runs on disk; automatic Gemini generation forbidden.",
+    "retrieval_hybrid": "Skipped: requires live Gemini query embeddings for semantic branch.",
+    "retrieval_semantic": "Skipped: live Gemini embedding API calls not executed under zero-unnecessary-API rule."
+  },
+  "workspace_id": "1ab862ed-1527-4bb1-aa27-ba978024a0b8"
+}
