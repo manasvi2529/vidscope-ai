@@ -273,6 +273,12 @@ def test_streamlit_knowledge_graph_and_offline_report_tabs(monkeypatch) -> None:
         at.run()
         assert not at.exception
 
+        # Launch Workspace and navigate to Knowledge Map
+        at.button(key="landing_nav_launch").click().run()
+        assert not at.exception
+        at.button(key="nav_btn_knowledge").click().run()
+        assert not at.exception
+
         # Trigger Knowledge Graph incremental build action (cached) & check subgraph rendering
         at.button(key="kg_build_button").click().run()
         assert not at.exception
@@ -280,7 +286,9 @@ def test_streamlit_knowledge_graph_and_offline_report_tabs(monkeypatch) -> None:
         assert "Gradient Descent" in md_all
         assert "minimizes" in md_all
 
-        # Load cached Research Report offline (zero Gemini calls) & confirm preview + download buttons render
+        # Navigate to Research Studio, load cached Research Report offline & confirm preview + download buttons render
+        at.button(key="nav_btn_reports").click().run()
+        assert not at.exception
         at.button(key="report_load_saved_button").click().run()
         assert not at.exception
         md_all = "\n".join(m.value for m in at.markdown)

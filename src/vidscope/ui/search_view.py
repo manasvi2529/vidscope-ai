@@ -79,11 +79,17 @@ def render_search_tab(
         workspaces = [default_ws]
 
     ws_options = {f"{ws.name} ({ws.slug})": ws for ws in workspaces}
+    ws_labels = list(ws_options.keys())
+    active_ws_id = st.session_state.get("active_workspace_id")
+    default_idx = next(
+        (i for i, ws in enumerate(workspaces) if ws.id == active_ws_id), 0
+    )
     col_ws, col_vid = st.columns(2)
     with col_ws:
         selected_ws_label = st.selectbox(
             "Workspace",
-            list(ws_options.keys()),
+            ws_labels,
+            index=default_idx,
             key="search_workspace_select",
         )
     selected_ws = ws_options[selected_ws_label]

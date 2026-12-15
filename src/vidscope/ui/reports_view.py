@@ -1,4 +1,4 @@
-"""Streamlit UI for generating, previewing, loading offline, and exporting Research Reports."""
+"""Streamlit Research Studio for generating, inspecting, and exporting 8-section Research Briefs."""
 
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ from vidscope.retrieval.embeddings import GeminiEmbeddingService
 from vidscope.retrieval.hybrid_search import HybridSearchService
 from vidscope.retrieval.keyword_search import KeywordSearchService
 from vidscope.retrieval.semantic_search import SemanticSearchService
+from vidscope.ui.theme import esc, status_pill_html
 
 
 def _build_report_service(
@@ -55,7 +56,8 @@ def _format_citation_links(citations: list[Citation]) -> str:
 
 
 def _render_claim_list(heading: str, claims: list[ReportClaim]) -> None:
-    st.markdown(f"**{heading}**")
+    if heading:
+        st.markdown(f"**{heading}**")
     if not claims:
         st.caption("None identified in the supplied evidence.")
         return
@@ -78,59 +80,68 @@ def _render_report_preview(report: ResearchReport) -> None:
                 f"{len(report.bibliography)} retrieved transcript segment(s) remain preserved below for inspection."
             )
     else:
-        st.markdown(f"### {report.title}")
-        st.caption(
-            f"Type: `{report.report_type.value}` | Generated: `{report.generated_at_iso}` | "
-            f"Videos: {', '.join(report.selected_video_titles)}"
+        st.markdown(
+            f"""
+            <div class="vs-card-elevated" style="margin:0.85rem 0;">
+                <div style="margin-bottom:0.45rem;">
+                    {status_pill_html(report.report_type.value.replace("_", " ").upper(), "blue")}
+                    {status_pill_html(f"SUFFICIENCY: {report.sufficiency_state.value.upper()}", "green")}
+                </div>
+                <h3 style="margin:0.15rem 0 0.35rem 0;">{esc(report.title)}</h3>
+                <div style="font-size:0.82rem;color:#94a3b8;">
+                    Generated: <code>{esc(report.generated_at_iso[:19])}</code> · Sources: {esc(", ".join(report.selected_video_titles) or "None")}
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
         )
-        st.markdown("**Executive Summary**")
+
+        # 1. Executive Summary
+        st.markdown("#### 1. Executive Summary")
         st.write(report.executive_summary)
 
+        # 2. Key Findings
+        st.markdown("#### 2. Key Findings")
         _render_claim_list("Main Findings", report.main_findings)
-
-        st.markdown("**Important Concepts**")
-        if not report.important_concepts:
-            st.caption("None isolated.")
-        else:
+        if report.important_concepts:
+            st.markdown("**Key Concepts & Entities**")
             for ic in report.important_concepts:
                 badge = ic.provenance.value.replace("_", " ").title()
                 st.markdown(
                     f"- **{ic.name}** (`{ic.node_type}`, `[{badge}]`): {ic.description} — {_format_citation_links(ic.citations)}"
                 )
-
-        st.markdown("**Source-by-Source Findings**")
-        if not report.source_findings:
-            st.caption("No source-level sections produced.")
-        else:
-            for sf in report.source_findings:
-                with st.expander(sf.video_title, expanded=False):
+        if report.source_findings:
+            with st.expander(f"Source-by-Source Findings ({len(report.source_findings)} video(s))", expanded=False):
+                for sf in report.source_findings:
+                    st.markdown(f"**{sf.video_title}**")
                     if sf.summary:
                         st.write(sf.summary)
-                    _render_claim_list("Findings", sf.findings)
+                    _render_claim_list("", sf.findings)
 
-        _render_claim_list("Similarities", report.similarities)
-        _render_claim_list("Differences", report.differences)
+        # 3. Supporting Evidence
+        st.markdown("#### 3. Supporting Evidence")
+        _render_claim_list("Aligned Points Across Sources", report.similarities)
+        if report.bibliography:
+            st.caption(
+                f"{len(report.bibliography)} database-verified transcript excerpt(s) anchor the claims above (full trace under Section 5)."
+            )
 
-        st.markdown("**Candidate Disagreements**")
+        # 4. Conflicting Evidence
+        st.markdown("#### 4. Conflicting Evidence & Differences")
+        _render_claim_list("Identified Differences", report.differences)
         if not report.candidate_disagreements:
-            st.caption("No material disagreements flagged.")
+            st.caption("No candidate disagreements flagged across the retrieved evidence.")
         else:
             for dis in report.candidate_disagreements:
                 st.markdown(f"- **{dis.topic}** (`{dis.label}`): {dis.explanation}")
                 st.caption(f"Claim A: {dis.claim_a} | Claim B: {dis.claim_b}")
 
-    if report.evidence_limitations:
-        with st.expander("Evidence Limitations", expanded=False):
-            for lim in report.evidence_limitations:
-                st.markdown(f"- {lim}")
-
-    if report.unanswered_questions:
-        with st.expander("Unanswered Questions", expanded=False):
-            for uq in report.unanswered_questions:
-                st.markdown(f"- {uq}")
-
-    if report.bibliography:
-        with st.expander(f"Source Bibliography ({len(report.bibliography)} verified references)", expanded=False):
+    # 5. Source References
+    st.markdown("#### 5. Source References")
+    if not report.bibliography:
+        st.caption("No database-verified source references attached.")
+    else:
+        with st.expander(f"Source Bibliography ({len(report.bibliography)} verified references)", expanded=True):
             for bib in report.bibliography:
                 link = (
                     f"[{bib.video_title} — {bib.timestamp_label}]({bib.timestamp_url})"
@@ -139,7 +150,41 @@ def _render_report_preview(report: ResearchReport) -> None:
                 )
                 st.markdown(f"- **{bib.citation_id}** (Segment `{bib.segment_id}`): {link} — _{bib.excerpt}_")
 
+    # 6. Uncertainty and Limitations
+    st.markdown("#### 6. Uncertainty & Limitations")
+    if not report.evidence_limitations:
+        st.caption("No explicit coverage limitations noted for this query scope.")
+    else:
+        for lim in report.evidence_limitations:
+            st.markdown(f"- {lim}")
+
+    # 7. Unresolved Questions
+    st.markdown("#### 7. Unresolved Questions")
+    if not report.unanswered_questions:
+        st.caption("No open unresolved questions recorded for the selected evidence.")
+    else:
+        for uq in report.unanswered_questions:
+            st.markdown(f"- {uq}")
+
+    # 8. Conclusion
+    st.markdown("#### 8. Conclusion")
+    st.markdown(
+        f"""
+        <div class="vs-card">
+            <div style="font-size:0.9rem;color:#cbd5e1;">
+                Brief status: <strong>{esc(report.answer_status.value.replace('_', ' ').title())}</strong> ·
+                Evidence sufficiency: <strong>{esc(report.sufficiency_state.value.title())}</strong> ·
+                Grounded findings: <strong>{len(report.main_findings)}</strong> ·
+                Verified references: <strong>{len(report.bibliography)}</strong> across <strong>{len(report.selected_video_titles)}</strong> selected video(s).
+                All claims remain bounded strictly to the cited transcript segments above.
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
     if report.answer_status != AnswerStatus.GENERATION_FAILED:
+        st.markdown("<div style='height:0.65rem;'></div>", unsafe_allow_html=True)
         md_content = export_report_markdown(report)
         html_content = export_report_html(report)
         d1, d2 = st.columns(2)
@@ -150,6 +195,7 @@ def _render_report_preview(report: ResearchReport) -> None:
                 file_name="vidscope_research_report.md",
                 mime="text/markdown",
                 key="report_download_md",
+                use_container_width=True,
             )
         with d2:
             st.download_button(
@@ -158,6 +204,7 @@ def _render_report_preview(report: ResearchReport) -> None:
                 file_name="vidscope_research_report.html",
                 mime="text/html",
                 key="report_download_html",
+                use_container_width=True,
             )
 
 
@@ -166,11 +213,12 @@ def render_reports_tab(
     repository: VideoRepository,
     session_factory,
     settings: Settings,
+    active_workspace_id: str | None = None,
 ) -> None:
-    """Render Day 4 evidence-backed Research Reports generation, offline history, and exports."""
-    st.subheader("Evidence-Backed Research Reports")
+    """Render Research Studio: 8-section structured brief generation, history, and MD/HTML export."""
+    st.markdown("## Research Studio")
     st.caption(
-        "Generate structured, strictly cited reports and export to Markdown or standalone HTML."
+        "Synthesize structured, strictly cited 8-section research briefs and export to Markdown or standalone HTML."
     )
 
     try:
@@ -187,9 +235,12 @@ def render_reports_tab(
         ws.id: f"{ws.name} (Default)" if ws.is_default else ws.name
         for ws in workspaces
     }
+    ws_ids = [ws.id for ws in workspaces]
+    default_idx = ws_ids.index(active_workspace_id) if active_workspace_id in ws_ids else 0
     selected_ws_id = st.selectbox(
         "Report Workspace",
-        options=[ws.id for ws in workspaces],
+        options=ws_ids,
+        index=default_idx,
         format_func=lambda wid: ws_labels.get(wid, wid),
         key="report_workspace_select",
     )
@@ -260,7 +311,7 @@ def render_reports_tab(
 
     saved_records = kg_repo.list_reports(workspace_id=selected_ws_id, limit=25)
     if saved_records:
-        with st.expander(f"Previously Generated Reports ({len(saved_records)} cached in Neon)", expanded=False):
+        with st.expander(f"Report History ({len(saved_records)} cached in Neon PostgreSQL)", expanded=False):
             saved_map = {
                 r["id"]: f"{r['title']} [{r['report_type']}] ({r['created_at_iso'][:19]})"
                 for r in saved_records

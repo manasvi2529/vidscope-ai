@@ -113,6 +113,9 @@ def test_streamlit_app_renders_evaluation_tab_offline(monkeypatch) -> None:
         at = AppTest.from_file(str(app_path), default_timeout=15)
         at.run()
         assert not at.exception
+        # Landing page renders first; navigate via Open Full Evaluation Center CTA
+        at.button(key="landing_bench_open").click().run()
+        assert not at.exception
         subheaders = "\n".join(s.value for s in at.subheader)
         assert "Evaluation & Benchmarks" in subheaders
         # Evaluation Benchmarks tab selectbox renders saved Day 6/Day 7 summaries cleanly

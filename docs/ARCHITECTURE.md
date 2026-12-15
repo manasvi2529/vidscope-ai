@@ -31,7 +31,7 @@ flowchart TD
 | `vidscope.knowledge` | Provenance-bound extractor, deterministic entity canonicalizer (`normalize_surface_name`), PostgreSQL graph repository & multi-hop query service | Neon PostgreSQL + Gemini |
 | `vidscope.reports` | Grounded comparative/brief report builder and XSS-safe HTML & Markdown exporters | Neon PostgreSQL + Gemini |
 | `vidscope.evaluation` | Typed v1/v2 dataset schemas & loader, offline retrieval/answer/contradiction/KG evaluators, `UnifiedEvaluationRunner`, SHA-256 checksum reports, secret-safe telemetry | Offline JSON by default; live adapters opt-in |
-| `vidscope.ui` + `app.py` | 8-tab Streamlit UI (URL Ingestion, Upload Fallback, Search Evidence, Ingested Library, Research Intelligence, Knowledge Graph, Research Reports, Evaluation Benchmarks) | Streamlit |
+| `vidscope.ui` + `app.py` | Two connected Streamlit experiences: Public SaaS Landing Website (`theme.py`, `landing_view.py`) + Workspace Shell (`workspace_shell.py`, `workspace_home_view.py`, `library_view.py`, `evidence_trail_view.py`, `research_view.py`, `knowledge_graph_view.py`, `reports_view.py`, `evaluation_view.py`, `ingestion_view.py`, `search_view.py`) | Streamlit |
 
 ---
 
@@ -50,3 +50,14 @@ Current Alembic revision head: **`0004_knowledge_graph_reports`**.
 
 - **Query Formulation & Ranking (`src/vidscope/retrieval/query_builder.py`):** Replaced strict all-token `AND` `websearch_to_tsquery` queries (which failed on ~63-char caption rows) with stopword-pruned, operator-sanitized `OR` tsquery candidates ranked by quorum threshold, IDF weighting, bigram hits, and correlated adjacent-segment context (`prev_text`/`next_text`).
 - **Session & Multi-Video Batching:** Replaced N per-video pooled queries with a shared SQLAlchemy session (`_shared_session_context`) and SQL `ROW_NUMBER() OVER (PARTITION BY video_id ...)` window batching (`search_multi_video`), recording per-stage timings inside `RetrievalTimingBreakdown`.
+
+---
+
+## 5. SaaS Product UI Architecture & Evidence Trail (`src/vidscope/ui/`)
+
+1. **Dual-Experience Entry Router (`app.py`):**
+   - Renders the **Public Landing Website** (`landing_view.py`) immediately without requiring database roundtrips on landing load, synchronizing Streamlit Cloud top-level `st.secrets` keys cleanly into `os.environ` via `_sync_streamlit_secrets_to_env()`.
+   - Clicking **Launch Workspace** or **Start Investigating** transitions cleanly into the **Application Workspace** (`workspace_shell.py`) with sidebar navigation, bidirectional workspace synchronization, and keyed `st.container` isolation across workspace views.
+2. **Signature Feature — Evidence Trail (`evidence_trail_view.py`):**
+   - Visualizes the full provenance chain `Video -> Transcript Segment -> Claim -> Evidence -> Finding` using persisted `AnswerResponse`, `ComparisonResponse`, and `ContradictionReport` state without introducing speculative database migrations.
+   - Surfaces main findings alongside segment-ID citations, YouTube `?t=...` links, supporting vs. conflicting excerpts, sufficiency state, coverage gaps, and human-review requirements.

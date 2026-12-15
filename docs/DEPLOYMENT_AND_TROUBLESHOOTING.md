@@ -28,7 +28,7 @@ GOOGLE_API_KEY = "your_google_gemini_api_key_here"
 ```
 
 4. Ensure Alembic migrations (`0001`–`0004_knowledge_graph_reports`) have already been applied against Neon (`alembic upgrade head`).
-5. Click **Deploy!** (`app.py` inserts `./src` onto `sys.path` automatically, so `requirements.txt` installs all dependencies cleanly).
+5. Click **Deploy!** (`app.py` inserts `./src` onto `sys.path` automatically, syncs top-level `st.secrets` keys via `_sync_streamlit_secrets_to_env()`, and boots the Public Landing Website immediately before entering the Database-backed Research Workspace).
 
 ---
 

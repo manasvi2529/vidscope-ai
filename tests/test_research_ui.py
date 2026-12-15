@@ -299,7 +299,11 @@ def test_streamlit_research_tab_ask_compare_contradictions_and_review_state(monk
         at.run()
         assert not at.exception
 
-        # 1. Ask Across Videos
+        # Launch directly into Evidence Explorer via Start Investigating CTA
+        at.button(key="landing_hero_start").click().run()
+        assert not at.exception
+
+        # 1. Ask Across Videos (Evidence Explorer)
         at.text_area(key="research_question_input").set_value("How do weights work?")
         at.button(key="research_ask_button").click().run()
         assert not at.exception
@@ -308,6 +312,10 @@ def test_streamlit_research_tab_ask_compare_contradictions_and_review_state(monk
         assert "Neuron activations depend on weighted layer sums." in markdown_text
         assert "https://youtu.be/aircAruvnKk?t=15" in markdown_text
         assert any("Strong evidence" == m.value for m in at.metric)
+
+        # Navigate to Claim & Contradiction Lab for Compare & Contradictions
+        at.button(key="nav_btn_contradictions").click().run()
+        assert not at.exception
 
         # 2. Compare Videos
         at.text_input(key="compare_topic_input").set_value("Weights vs optimization")
@@ -379,6 +387,7 @@ def test_streamlit_research_tab_renders_actionable_quota_failure_with_preserved_
         app_path = Path(__file__).resolve().parent.parent / "app.py"
         at = AppTest.from_file(str(app_path), default_timeout=15)
         at.run()
+        at.button(key="landing_hero_start").click().run()
         at.text_area(key="research_question_input").set_value("How do weights work?")
         at.button(key="research_ask_button").click().run()
         assert not at.exception
