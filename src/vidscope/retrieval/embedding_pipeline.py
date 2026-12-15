@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import datetime, timezone
+import time
 from typing import TYPE_CHECKING
 
 from vidscope.core.config import Settings, get_settings
@@ -14,6 +15,7 @@ from vidscope.core.exceptions import (
     EmbeddingValidationError,
     sanitize_error_message,
 )
+from vidscope.core.gemini_retry import extract_retry_after_display
 from vidscope.core.logging import get_logger
 from vidscope.db.repository import SegmentEmbeddingUpdate, SegmentForEmbedding
 from vidscope.retrieval.embeddings import GeminiEmbeddingService
@@ -71,6 +73,72 @@ class TranscriptEmbeddingPipeline:
         ]
         return self._repository.save_segment_embeddings(updates)
 
+    def _format_safe_failure_message(
+        self,
+        category: str,
+        exc: Exception,
+    ) -> str:
+        """Sanitize error text while keeping category and retry-window hint inside 500 chars."""
+        safe_msg = sanitize_error_message(str(exc))
+        window = extract_retry_after_display(safe_msg)
+        prefix = f"[{category}] "
+        if window and window not in safe_msg[:420]:
+            prefix += f"(retry {window}) "
+        return f"{prefix}{safe_msg}"[:500]
+
+    def _deduplicate_candidates(
+        self,
+        candidates: list[SegmentForEmbedding],
+        *,
+        force_reembed: bool,
+    ) -> list[SegmentForEmbedding]:
+        """Deduplicate candidate segment IDs and skip already-completed items unless forced."""
+        seen_ids: set[int] = set()
+        filtered: list[SegmentForEmbedding] = []
+        for seg in candidates:
+            if seg.id in seen_ids:
+                continue
+            seen_ids.add(seg.id)
+            if not force_reembed and seg.embedding_status == "completed":
+                continue
+            filtered.append(seg)
+        return filtered
+
+    def _halt_remaining_segments(
+        self,
+        *,
+        unprocessed: list[SegmentForEmbedding],
+        category: str,
+        exc: Exception,
+        total_candidates: int,
+        processed: int,
+        on_progress: EmbeddingProgressCallback | None,
+    ) -> tuple[int, list[tuple[int, str]], int]:
+        """Record resumable failure metadata on remaining segments without leaking secrets."""
+        safe_msg = self._format_safe_failure_message(category, exc)
+        seg_ids = [s.id for s in unprocessed]
+        logger.warning(
+            "Halting embedding run (%s) for %d remaining segment(s) (sample IDs=%s): %s",
+            category,
+            len(seg_ids),
+            seg_ids[:10],
+            safe_msg,
+        )
+        self._repository.mark_segment_embeddings_failed(
+            seg_ids,
+            error_message=safe_msg,
+            model=self._embedding_service.model,
+        )
+        errs = [(seg.id, safe_msg) for seg in unprocessed]
+        new_processed = processed + len(unprocessed)
+        self._emit_progress(
+            on_progress,
+            new_processed,
+            total_candidates,
+            f"Paused embedding run ({category}): {safe_msg}",
+        )
+        return len(unprocessed), errs, new_processed
+
     def _isolate_batch_failures(
         self,
         batch: list[SegmentForEmbedding],
@@ -93,9 +161,33 @@ class TranscriptEmbeddingPipeline:
                     dimension=result.dimension,
                 )
                 succeeded += 1
-            except (EmbeddingQuotaExhaustedError, EmbeddingRateLimitError) as exc:
-                safe_msg = sanitize_error_message(str(exc))
+            except EmbeddingQuotaExhaustedError as exc:
+                safe_msg = self._format_safe_failure_message("QUOTA_EXHAUSTED", exc)
                 remaining_ids = [s.id for s in batch[idx:]]
+                logger.warning(
+                    "Hard quota exhausted during isolated segment %s (remaining=%s): %s",
+                    seg.id,
+                    remaining_ids[:10],
+                    safe_msg,
+                )
+                self._repository.mark_segment_embeddings_failed(
+                    remaining_ids,
+                    error_message=safe_msg,
+                    model=self._embedding_service.model,
+                )
+                for rem in batch[idx:]:
+                    failed += 1
+                    errors.append((rem.id, safe_msg))
+                return succeeded, failed, errors, True
+            except EmbeddingRateLimitError as exc:
+                safe_msg = self._format_safe_failure_message("TRANSIENT_RATE_LIMIT", exc)
+                remaining_ids = [s.id for s in batch[idx:]]
+                logger.warning(
+                    "Rate limit exhausted during isolated segment %s (remaining=%s): %s",
+                    seg.id,
+                    remaining_ids[:10],
+                    safe_msg,
+                )
                 self._repository.mark_segment_embeddings_failed(
                     remaining_ids,
                     error_message=safe_msg,
@@ -106,7 +198,8 @@ class TranscriptEmbeddingPipeline:
                     errors.append((rem.id, safe_msg))
                 return succeeded, failed, errors, True
             except EmbeddingError as exc:
-                safe_msg = sanitize_error_message(str(exc))
+                safe_msg = self._format_safe_failure_message("EMBEDDING_ERROR", exc)
+                logger.warning("Isolated segment %s failed: %s", seg.id, safe_msg)
                 self._repository.mark_segment_embeddings_failed(
                     [seg.id],
                     error_message=safe_msg,
@@ -126,18 +219,23 @@ class TranscriptEmbeddingPipeline:
         force_reembed: bool = False,
         batch_size: int | None = None,
         limit: int | None = None,
+        inter_batch_delay_seconds: float | None = None,
+        max_rate_limit_cooldown_seconds: float = 65.0,
         on_progress: EmbeddingProgressCallback | None = None,
     ) -> EmbeddingBackfillSummary:
         """Generate and store embeddings for pending/failed transcript segments."""
         stats = self._repository.get_embedding_stats(
             workspace_id=workspace_id, video_id=video_id
         )
-        candidates = self._repository.fetch_segments_needing_embeddings(
+        raw_candidates = self._repository.fetch_segments_needing_embeddings(
             workspace_id=workspace_id,
             video_id=video_id,
             include_failed=include_failed,
             force_reembed=force_reembed,
             limit=limit,
+        )
+        candidates = self._deduplicate_candidates(
+            raw_candidates, force_reembed=force_reembed
         )
 
         skipped_count = max(0, stats.total_segments - len(candidates))
@@ -162,6 +260,12 @@ class TranscriptEmbeddingPipeline:
         effective_batch = min(
             max(1, batch_size or self._embedding_service.batch_size), 100
         )
+        effective_delay = max(
+            0.0,
+            self._settings.embedding_inter_batch_delay_seconds
+            if inter_batch_delay_seconds is None
+            else inter_batch_delay_seconds,
+        )
 
         # Filter empty/whitespace segments cleanly before batch API calls
         valid_candidates: list[SegmentForEmbedding] = []
@@ -183,6 +287,7 @@ class TranscriptEmbeddingPipeline:
 
         succeeded_count = 0
         processed = failed_count
+        pipeline_cooldown_used = False
 
         for start in range(0, len(valid_candidates), effective_batch):
             batch = valid_candidates[start : start + effective_batch]
@@ -205,29 +310,85 @@ class TranscriptEmbeddingPipeline:
                     total_candidates,
                     f"Embedded {succeeded_count}/{total_candidates} segments...",
                 )
-            except (EmbeddingQuotaExhaustedError, EmbeddingRateLimitError) as exc:
-                safe_msg = sanitize_error_message(str(exc))
-                logger.warning("Stopping embedding batch due to quota/rate limit: %s", safe_msg)
-                unprocessed = valid_candidates[start:]
-                self._repository.mark_segment_embeddings_failed(
-                    [s.id for s in unprocessed],
-                    error_message=safe_msg,
-                    model=self._embedding_service.model,
+            except EmbeddingQuotaExhaustedError as exc:
+                add_fail, add_errs, processed = self._halt_remaining_segments(
+                    unprocessed=valid_candidates[start:],
+                    category="QUOTA_EXHAUSTED",
+                    exc=exc,
+                    total_candidates=total_candidates,
+                    processed=processed,
+                    on_progress=on_progress,
                 )
-                for seg in unprocessed:
-                    failed_count += 1
-                    errors.append((seg.id, safe_msg))
-                processed += len(unprocessed)
-                self._emit_progress(
-                    on_progress,
-                    processed,
-                    total_candidates,
-                    f"Paused embedding run: {safe_msg}",
+                failed_count += add_fail
+                errors.extend(add_errs)
+                break
+            except EmbeddingRateLimitError as exc:
+                # Allow at most one bounded pipeline-level cooldown on transient 429 before halting cleanly.
+                raw_retry_after = getattr(exc, "retry_after_sec", None)
+                cooldown_sec = (
+                    min(max_rate_limit_cooldown_seconds, max(0.0, float(raw_retry_after)))
+                    if raw_retry_after is not None
+                    else min(max_rate_limit_cooldown_seconds, max(effective_delay, 2.0))
                 )
+                if not pipeline_cooldown_used and max_rate_limit_cooldown_seconds > 0:
+                    pipeline_cooldown_used = True
+                    logger.warning(
+                        "Transient embedding rate limit on batch segment IDs %s; waiting %.2fs once before bounded retry.",
+                        [s.id for s in batch[:10]],
+                        cooldown_sec,
+                    )
+                    if cooldown_sec > 0:
+                        time.sleep(cooldown_sec)
+                    try:
+                        retry_result = self._embedding_service.embed_documents(
+                            texts, batch_size=max(1, min(effective_batch, 10))
+                        )
+                        self._persist_batch_success(
+                            batch,
+                            retry_result.vectors,
+                            model=retry_result.model,
+                            dimension=retry_result.dimension,
+                        )
+                        succeeded_count += len(batch)
+                        processed += len(batch)
+                        self._emit_progress(
+                            on_progress,
+                            processed,
+                            total_candidates,
+                            f"Embedded {succeeded_count}/{total_candidates} segments after cooldown...",
+                        )
+                        continue
+                    except EmbeddingQuotaExhaustedError as quota_exc:
+                        add_fail, add_errs, processed = self._halt_remaining_segments(
+                            unprocessed=valid_candidates[start:],
+                            category="QUOTA_EXHAUSTED",
+                            exc=quota_exc,
+                            total_candidates=total_candidates,
+                            processed=processed,
+                            on_progress=on_progress,
+                        )
+                        failed_count += add_fail
+                        errors.extend(add_errs)
+                        break
+                    except EmbeddingRateLimitError as rl_exc:
+                        exc = rl_exc
+
+                add_fail, add_errs, processed = self._halt_remaining_segments(
+                    unprocessed=valid_candidates[start:],
+                    category="TRANSIENT_RATE_LIMIT",
+                    exc=exc,
+                    total_candidates=total_candidates,
+                    processed=processed,
+                    on_progress=on_progress,
+                )
+                failed_count += add_fail
+                errors.extend(add_errs)
                 break
             except (EmbeddingValidationError, EmbeddingError) as exc:
                 logger.warning(
-                    "Batch embedding failed (%s); isolating individual segments", exc
+                    "Batch embedding failed for segment IDs %s (%s); isolating individual segments",
+                    [s.id for s in batch[:10]],
+                    sanitize_error_message(str(exc)),
                 )
                 b_ok, b_fail, b_errs, halt = self._isolate_batch_failures(batch)
                 succeeded_count += b_ok
@@ -243,7 +404,7 @@ class TranscriptEmbeddingPipeline:
                 if halt:
                     remaining = valid_candidates[start + len(batch) :]
                     if remaining:
-                        halt_msg = b_errs[-1][1] if b_errs else str(exc)
+                        halt_msg = b_errs[-1][1] if b_errs else sanitize_error_message(str(exc))
                         self._repository.mark_segment_embeddings_failed(
                             [s.id for s in remaining],
                             error_message=halt_msg,
@@ -253,6 +414,9 @@ class TranscriptEmbeddingPipeline:
                             failed_count += 1
                             errors.append((seg.id, halt_msg))
                     break
+
+            if effective_delay > 0 and (start + effective_batch) < len(valid_candidates):
+                time.sleep(effective_delay)
 
         return EmbeddingBackfillSummary(
             total_candidates=total_candidates,

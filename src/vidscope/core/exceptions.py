@@ -72,6 +72,16 @@ class EmbeddingValidationError(EmbeddingError):
 class EmbeddingRateLimitError(EmbeddingError):
     """Raised when the embedding API rate-limits requests after retries."""
 
+    def __init__(
+        self,
+        message: str,
+        *,
+        hint: str | None = None,
+        retry_after_sec: float | None = None,
+    ) -> None:
+        super().__init__(message, hint=hint)
+        self.retry_after_sec = retry_after_sec
+
 
 class EmbeddingQuotaExhaustedError(EmbeddingError):
     """Raised when the embedding API account or project quota is exhausted."""

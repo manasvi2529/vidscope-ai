@@ -16,9 +16,11 @@ from vidscope.core.exceptions import (
     GenerationRateLimitError,
 )
 from vidscope.core.gemini_retry import (
+    RetryableGeminiError,
     extract_retry_after,
     extract_retry_after_display,
     is_hard_quota_exhaustion,
+    wait_for_gemini_retry,
 )
 from vidscope.retrieval.embeddings import GeminiEmbeddingService
 
@@ -157,3 +159,57 @@ def test_embedding_client_never_retries_daily_quota_exhaustion() -> None:
 
     assert calls == 1
     assert "AIzaDummyQuotaTestSecret1234567890" not in str(exc_info.value)
+
+
+def test_wait_for_gemini_retry_respects_server_delay_with_jitter() -> None:
+    class _FakeOutcome:
+        def __init__(self, exc: Exception) -> None:
+            self._exc = exc
+
+        def exception(self) -> Exception:
+            return self._exc
+
+    retry_state = SimpleNamespace(
+        attempt_number=2,
+        outcome=_FakeOutcome(
+            RetryableGeminiError("RPM limit", rate_limited=True, retry_after_sec=12.0)
+        ),
+    )
+    wait_sec = wait_for_gemini_retry(retry_state)
+    assert 12.5 <= wait_sec <= 13.5
+
+    no_hint_state = SimpleNamespace(
+        attempt_number=1,
+        outcome=_FakeOutcome(RetryableGeminiError("503 unavailable")),
+    )
+    jittered = wait_for_gemini_retry(no_hint_state)
+    assert 1.0 <= jittered <= 8.0
+
+
+def test_embedding_rate_limit_retries_respect_retry_after_and_expose_delay() -> None:
+    calls = 0
+
+    def _rpm_then_ok(**_):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise genai_errors.ClientError(
+                429,
+                {
+                    "error": {
+                        "message": "Embed content requests per minute limit exceeded. Please retry in 0.01s.",
+                        "status": "RESOURCE_EXHAUSTED",
+                    }
+                },
+            )
+        return SimpleNamespace(embeddings=[SimpleNamespace(values=[1.0] + [0.0] * 1535)])
+
+    emb = GeminiEmbeddingService(
+        settings=_settings(),
+        client=SimpleNamespace(models=SimpleNamespace(embed_content=_rpm_then_ok)),
+    )
+    emb._call_embed_content.retry.wait = lambda *_: 0
+
+    vec = emb.embed_query("retry after test")
+    assert calls == 2
+    assert len(vec) == 1536

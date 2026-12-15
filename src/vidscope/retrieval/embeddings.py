@@ -25,6 +25,7 @@ from vidscope.core.exceptions import (
 from vidscope.core.gemini_retry import (
     RetryableGeminiError,
     extract_retry_after,
+    extract_retry_after_display,
     is_hard_quota_exhaustion,
     wait_for_gemini_retry,
 )
@@ -139,9 +140,13 @@ class GeminiEmbeddingService:
 
             if code == 429 or str(status).upper() == "RESOURCE_EXHAUSTED":
                 if is_hard_quota_exhaustion(safe_msg):
+                    window = extract_retry_after_display(safe_msg)
+                    reset_note = f" Expected quota reset window: {window}." if window else ""
                     raise EmbeddingQuotaExhaustedError(
                         f"Gemini embedding quota exhausted: {safe_msg}",
-                        hint="Check Google AI Studio / Cloud billing and quota limits before retrying.",
+                        hint=(
+                            f"Check Google AI Studio / Cloud billing and quota limits before retrying.{reset_note}"
+                        ),
                     ) from exc
                 retry_delay = extract_retry_after(safe_msg)
                 logger.warning(
@@ -196,6 +201,7 @@ class GeminiEmbeddingService:
                 raise EmbeddingRateLimitError(
                     str(exc),
                     hint="Reduce batch size or wait briefly before resuming embedding generation.",
+                    retry_after_sec=exc.retry_after_sec,
                 ) from exc
             raise EmbeddingError(str(exc)) from exc
 

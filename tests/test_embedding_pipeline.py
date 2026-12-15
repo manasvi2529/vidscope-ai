@@ -3,9 +3,16 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from unittest.mock import patch
+
+import pytest
 
 from vidscope.core.config import Settings
-from vidscope.core.exceptions import EmbeddingQuotaExhaustedError, EmbeddingValidationError
+from vidscope.core.exceptions import (
+    EmbeddingQuotaExhaustedError,
+    EmbeddingRateLimitError,
+    EmbeddingValidationError,
+)
 from vidscope.db.repository import (
     SegmentEmbeddingUpdate,
     SegmentForEmbedding,
@@ -184,8 +191,126 @@ def test_pipeline_quota_halt_is_resumable_and_retries_failed_segments() -> None:
 
     # Resume after quota recovers -> only failed segment 2 is retried
     should_exhaust = False
-    s2 = pipeline.run(batch_size=1, include_failed=True)
+    s2 = pipeline.run(batch_size=1, include_failed=True, inter_batch_delay_seconds=0.0)
     assert s2.total_candidates == 1
     assert s2.succeeded_count == 1
     assert repo.segments[2].embedding_status == "completed"
     assert repo.segments[2].embedding_error is None
+
+
+def test_pipeline_deduplicates_candidates_and_preserves_existing_completed_vectors() -> None:
+    existing_vec = [0.25] + [0.0] * 1535
+    seg_done = _StoredSeg(
+        id=1,
+        video_id="v1",
+        seq_idx=0,
+        cleaned_text="Completed earlier",
+        embedding_status="completed",
+        embedding=list(existing_vec),
+    )
+    seg_pending = _StoredSeg(
+        id=2, video_id="v1", seq_idx=1, cleaned_text="Pending work", embedding_status="pending"
+    )
+    repo = _FakeEmbeddingRepo([seg_done, seg_pending])
+
+    # Simulate an unsafe repo returning duplicate IDs + an already-completed row
+    original_fetch = repo.fetch_segments_needing_embeddings
+    repo.fetch_segments_needing_embeddings = lambda **kwargs: [
+        SegmentForEmbedding(
+            id=1, video_id="v1", seq_idx=0, cleaned_text="Completed earlier", embedding_status="completed"
+        ),
+        SegmentForEmbedding(
+            id=2, video_id="v1", seq_idx=1, cleaned_text="Pending work", embedding_status="pending"
+        ),
+        SegmentForEmbedding(
+            id=2, video_id="v1", seq_idx=1, cleaned_text="Pending work", embedding_status="pending"
+        ),
+    ]
+
+    svc = _StubEmbeddingService(lambda texts: [[1.0] + [0.0] * 1535 for _ in texts])
+    pipeline = TranscriptEmbeddingPipeline(repo, svc, Settings(_env_file=None))
+    summary = pipeline.run(inter_batch_delay_seconds=0.0)
+
+    assert summary.total_candidates == 1
+    assert summary.succeeded_count == 1
+    assert svc.calls == [["Pending work"]]
+    assert repo.segments[1].embedding == existing_vec
+
+    repo.fetch_segments_needing_embeddings = original_fetch
+    resumed = pipeline.run(inter_batch_delay_seconds=0.0)
+    assert resumed.total_candidates == 0
+    assert len(svc.calls) == 1
+
+
+def test_pipeline_transient_rate_limit_recovers_after_single_cooldown_and_inter_batch_delay() -> None:
+    repo = _FakeEmbeddingRepo(
+        [
+            _StoredSeg(id=1, video_id="v1", seq_idx=0, cleaned_text="Seg 1"),
+            _StoredSeg(id=2, video_id="v1", seq_idx=1, cleaned_text="Seg 2"),
+            _StoredSeg(id=3, video_id="v1", seq_idx=2, cleaned_text="Seg 3"),
+            _StoredSeg(id=4, video_id="v1", seq_idx=3, cleaned_text="Seg 4"),
+        ]
+    )
+    throttled_once = False
+
+    def _fn(texts: list[str]):
+        nonlocal throttled_once
+        if not throttled_once and "Seg 3" in texts:
+            throttled_once = True
+            raise EmbeddingRateLimitError(
+                "429 per minute limit exceeded. Please retry in 2.5s.",
+                retry_after_sec=2.5,
+            )
+        return [[1.0] + [0.0] * 1535 for _ in texts]
+
+    svc = _StubEmbeddingService(_fn)
+    pipeline = TranscriptEmbeddingPipeline(repo, svc, Settings(_env_file=None))
+
+    sleeps: list[float] = []
+    with patch("vidscope.retrieval.embedding_pipeline.time.sleep", side_effect=sleeps.append):
+        summary = pipeline.run(
+            batch_size=2,
+            inter_batch_delay_seconds=0.5,
+            max_rate_limit_cooldown_seconds=10.0,
+        )
+
+    assert summary.succeeded_count == 4
+    assert summary.failed_count == 0
+    assert all(s.embedding_status == "completed" for s in repo.segments.values())
+    # Inter-batch sleep between batch 1->2 plus one rate-limit cooldown sleep
+    assert 0.5 in sleeps
+    assert 2.5 in sleeps
+
+
+def test_pipeline_persists_partial_progress_before_hard_quota_halt_and_preserves_window() -> None:
+    repo = _FakeEmbeddingRepo(
+        [
+            _StoredSeg(id=1, video_id="v1", seq_idx=0, cleaned_text="Seg 1"),
+            _StoredSeg(id=2, video_id="v1", seq_idx=1, cleaned_text="Seg 2"),
+            _StoredSeg(id=3, video_id="v1", seq_idx=2, cleaned_text="Seg 3"),
+            _StoredSeg(id=4, video_id="v1", seq_idx=3, cleaned_text="Seg 4"),
+        ]
+    )
+
+    def _fn(texts: list[str]):
+        if "Seg 3" in texts:
+            raise EmbeddingQuotaExhaustedError(
+                "Gemini embedding quota exhausted: "
+                + ("x" * 460)
+                + " Please retry in 14m30s."
+            )
+        return [[1.0] + [0.0] * 1535 for _ in texts]
+
+    svc = _StubEmbeddingService(_fn)
+    pipeline = TranscriptEmbeddingPipeline(repo, svc, Settings(_env_file=None))
+
+    summary = pipeline.run(batch_size=2, inter_batch_delay_seconds=0.0)
+    assert summary.succeeded_count == 2
+    assert summary.failed_count == 2
+    assert repo.segments[1].embedding_status == "completed"
+    assert repo.segments[2].embedding_status == "completed"
+    assert repo.segments[3].embedding_status == "failed"
+    assert repo.segments[4].embedding_status == "failed"
+    assert "[QUOTA_EXHAUSTED]" in (repo.segments[3].embedding_error or "")
+    assert "~14m 30s" in (repo.segments[3].embedding_error or "")
+    assert len(svc.calls) == 2

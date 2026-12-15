@@ -56,7 +56,13 @@ class Settings(BaseSettings):
         default=1536, ge=1, le=2000, alias="EMBEDDING_DIMENSION"
     )
     embedding_batch_size: int = Field(
-        default=50, ge=1, le=100, alias="EMBEDDING_BATCH_SIZE"
+        default=20, ge=1, le=100, alias="EMBEDDING_BATCH_SIZE"
+    )
+    embedding_inter_batch_delay_seconds: float = Field(
+        default=1.0,
+        ge=0.0,
+        le=30.0,
+        alias="EMBEDDING_INTER_BATCH_DELAY_SECONDS",
     )
     fts_language_config: str = Field(default="simple", alias="FTS_LANGUAGE_CONFIG")
     search_rrf_k: int = Field(default=60, ge=1, alias="SEARCH_RRF_K")

@@ -2,16 +2,18 @@
 
 from __future__ import annotations
 
+import random
 import re
 from typing import Any
 
-from tenacity import wait_exponential
+from tenacity import wait_exponential_jitter
 
 _RETRY_AFTER_DURATION_RE = re.compile(
     r"retry in\s+(?:(?P<hours>\d+(?:\.\d+)?)h)?\s*(?:(?P<minutes>\d+(?:\.\d+)?)m)?\s*(?:(?P<seconds>\d+(?:\.\d+)?)s)?",
     re.IGNORECASE,
 )
 _HARD_RETRY_THRESHOLD_SEC = 300.0
+_MAX_TRANSIENT_RETRY_WAIT_SEC = 120.0
 
 
 class RetryableGeminiError(Exception):
@@ -69,11 +71,18 @@ def extract_retry_after_display(message: str) -> str | None:
 
 
 def wait_for_gemini_retry(retry_state: Any) -> float:
-    """Honor server retry delay for RPM throttles, else use exponential backoff."""
+    """Honor server retry delay with jitter for transient throttles, else exponential backoff with jitter."""
     exc = retry_state.outcome.exception() if retry_state.outcome else None
     if isinstance(exc, RetryableGeminiError) and exc.retry_after_sec is not None:
-        return min(65.0, max(0.5, exc.retry_after_sec + 1.0))
-    return float(wait_exponential(multiplier=1.0, min=1.0, max=8.0)(retry_state))
+        return min(
+            _MAX_TRANSIENT_RETRY_WAIT_SEC,
+            max(0.5, float(exc.retry_after_sec) + random.uniform(0.5, 1.5)),
+        )
+    return float(
+        wait_exponential_jitter(initial=1.0, max=8.0, exp_base=2.0, jitter=1.0)(
+            retry_state
+        )
+    )
 
 
 def is_hard_quota_exhaustion(message: str) -> bool:
