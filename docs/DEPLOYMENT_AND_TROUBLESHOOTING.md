@@ -11,7 +11,28 @@ Never commit `.env`, `.venv/`, or logs containing secrets. All error helpers run
 
 ---
 
-## 2. Running Locally (Windows PowerShell)
+## 2. Streamlit Community Cloud Deployment (Recommended Hosted Target)
+
+1. Sign in to [share.streamlit.io](https://share.streamlit.io) with GitHub access to `manasvi2529/vidscope-ai`.
+2. Select:
+   - **Repository:** `manasvi2529/vidscope-ai`
+   - **Branch:** `master`
+   - **Main file path:** `app.py`
+   - **Advanced settings -> Python version:** `3.13`
+3. Under **App settings -> Secrets**, paste top-level TOML keys using your production Neon PostgreSQL URLs and Gemini API key (never commit real secrets or share them in logs/screenshots):
+
+```toml
+DATABASE_URL = "postgresql://user:password@ep-example-pooler.region.aws.neon.tech/neondb?sslmode=require"
+DATABASE_URL_UNPOOLED = "postgresql://user:password@ep-example.region.aws.neon.tech/neondb?sslmode=require"
+GOOGLE_API_KEY = "your_google_gemini_api_key_here"
+```
+
+4. Ensure Alembic migrations (`0001`–`0004_knowledge_graph_reports`) have already been applied against Neon (`alembic upgrade head`).
+5. Click **Deploy!** (`app.py` inserts `./src` onto `sys.path` automatically, so `requirements.txt` installs all dependencies cleanly).
+
+---
+
+## 3. Running Locally (Windows PowerShell)
 
 ```powershell
 .\.venv\Scripts\Activate.ps1
@@ -22,7 +43,7 @@ Never commit `.env`, `.venv/`, or logs containing secrets. All error helpers run
 
 ---
 
-## 3. Docker Container Deployment
+## 4. Docker Container Deployment
 
 ```powershell
 # Build image (excludes .env and .venv via .dockerignore)
@@ -39,7 +60,7 @@ The container runs as a non-root user (`appuser`), exposes port `8501` (`$PORT` 
 
 ---
 
-## 4. Common Troubleshooting
+## 5. Common Troubleshooting
 
 | Symptom | Root Cause | Resolution |
 | :--- | :--- | :--- |

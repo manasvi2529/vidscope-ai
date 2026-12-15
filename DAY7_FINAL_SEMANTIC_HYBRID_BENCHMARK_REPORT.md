@@ -1,7 +1,7 @@
 # VIDSCOPE AI — Final Embedding Backfill & Semantic/Hybrid Benchmark Report
 
-**Date:** 2026-12-15 (`13:58+05:30`)
-**Committed Release HEAD:** `5588cb79999602e11c20823e541a95141f13a01e`
+**Date:** 2026-12-15 (`15:09+05:30`)
+**Baseline Commit HEAD:** `4c4825d5a433fb8b7eecc103b19af72461beeff4` (`Complete Day 7 embedding quota recovery and reliability hardening`)
 **Target Workspace:** `eval-corpus-v2` (`f120db6e-45eb-4943-bb35-aad1a70f69f7`)
 **Control Workspace:** `Default Workspace` (`1ab862ed-1527-4bb1-aa27-ba978024a0b8` — untouched)
 
@@ -9,56 +9,110 @@
 
 ## 1. Executive Summary
 
-- **Embedding Backfill SUCCEEDED (`1,178 / 1,178`):**
-  - After the Google Gemini Free Tier daily reset passed (`2026-12-15T08:02:21Z` / `13:32:21+05:30`), the hardened `TranscriptEmbeddingPipeline.run(workspace_id='f120db6e-45eb-4943-bb35-aad1a70f69f7', include_failed=True, batch_size=20, inter_batch_delay_seconds=2.5)` completed all remaining **`228 / 228`** segments (`candidates=228, succeeded=228, failed=0, skipped=950`).
-  - During the run, the pipeline cleanly absorbed two transient Free Tier 429 RPM throttles (`generativelanguage.googleapis.com/embed_content_free_tier_requests`, `limit: 100`, `4.78s` and `58.73s` server hints) and finished `1,178 / 1,178` (`gemini-embedding-001`, `1536d`, `0` duplicates).
-- **Live Semantic & Hybrid Benchmarks (`BLOCKED / NOT EXECUTED`):**
-  - Although `eval-corpus-v2` now holds `1,178 / 1,178` embeddings, execution halted cleanly **before** Phase 6 live `SearchMode.SEMANTIC` / `SearchMode.HYBRID` queries per explicit user STOP instruction prohibiting additional Gemini API calls (`13:56–13:57+05:30`).
-  - Zero Semantic or Hybrid metrics were generated or fabricated; Day 7 Keyword `v2.0.0` baselines remain preserved cleanly.
+- **Embedding Corpus Ready (`1,178 / 1,178`):** All `1,178` transcript segments across the 5 videos in `eval-corpus-v2` are embedded with `gemini-embedding-001` (`1536` dimensions, L2-normalized), `0` missing vectors, `0` wrong dimensions, and `0` duplicate `(video_id, seq_idx)` rows. `Default Workspace` (`592 / 592`) remains untouched.
+- **Live Semantic & Hybrid `v2.0.0` Benchmarks Completed (`0` errors):** Executed the full **36-query non-pending benchmark workload** (`19 + 9 + 8 = 36` unique queries; `33` scored with relevant segments + `3` empty-relevance queries, plus `3` `needs_annotation` pending examples skipped via `missing_prediction_policy="skip"`) for **both** `SearchMode.SEMANTIC` and `SearchMode.HYBRID` against live Neon PostgreSQL 18 + pgvector HNSW + PostgreSQL `simple` GIN FTS.
+- **API Usage & Quota Discipline:** Using `GeminiEmbeddingService` with its `128`-entry LRU query cache (`query_cache_maxsize=128`), Pass 1 (`semantic`) executed **`36` live Gemini `embed_query` API requests** (`36` cache misses, `0` hits) and Pass 2 (`hybrid`) executed **`36` queries with `0` extra Gemini API requests** (`36` cache hits) — `72` end-to-end live retrieval queries with zero rate-limit or quota errors.
+- **Key Comparative Result:** **Hybrid (RRF, `k=60`)** delivered the strongest overall ranking quality on general (`vidscope_gold_v2`: MRR `0.803922`, nDCG@10 `0.529079`) and knowledge-graph (`vidscope_kg_gold_v2`: MRR `0.900000`, P@1 `0.875000`, nDCG@10 `0.506460`) retrieval, while **Keyword** kept higher top-1 MRR on contradiction queries (`0.531250`) and **Hybrid** won contradiction `Recall@10` (`0.395644`) and `Precision@10` (`0.212500`).
 
 ---
 
-## 2. Final Neon Database Verification (`eval-corpus-v2` & `Default Workspace`)
+## 2. Corpus, Dataset Checksums & Retrieval Configuration
 
-| Metric / Check | Observed Value | Notes |
-| :--- | :--- | :--- |
-| **Control Workspace (`Default`)** | `592 / 592` `completed` | Completely untouched (`0` duplicates, `0` wrong dims) |
-| **Total Segments (`eval-corpus-v2`)** | `1,178` | Across 5 videos (3Blue1Brown Ch. 1–3 + StatQuest GD & Backprop Pt. 2) |
-| **Completed Embeddings** | **`1,178 / 1,178`** (`100.0%`) | `950` preserved + `228` newly embedded |
-| **Failed / Pending Segments** | `0` / `0` | Entire evaluation corpus embedded |
-| **Completed Rows Missing Vector** | `0` | Verified `embedding IS NOT NULL` across all `1,178` rows |
-| **Wrong Vector Dimensionality** | `0` | Verified `vector_dims(embedding) = 1536` across all `1,178` rows |
-| **Duplicate `(video_id, seq_idx)` Rows** | `0` | Zero duplicate segment rows |
-| **Model & Dimension** | `gemini-embedding-001` (`1536d`) | `RETRIEVAL_DOCUMENT`, L2-normalized |
+### Neon Vector & Scope Verification
+- `eval-corpus-v2` (`f120db6e-45eb-4943-bb35-aad1a70f69f7`): `1,178 / 1,178 completed` (`0 failed`, `0 pending`, `0` wrong dims, `0` duplicates).
+- `Default Workspace` (`1ab862ed-1527-4bb1-aa27-ba978024a0b8`): `592 / 592 completed` (`0` duplicates; completely untouched).
+- Scope & Video Filtering: Every run executed with `UnifiedEvaluationRunner.evaluate(..., require_verified_scope=True, workspace_id="f120db6e-45eb-4943-bb35-aad1a70f69f7")` through `MultiVideoEvidenceRetriever.retrieve(...)` (`max_segments=10`), asserting `bundle.workspace_id`, `item.workspace_id`, and `ex.selected_video_ids` containment on every retrieved evidence item (`verified_scope_count == evaluated_count`, `unverified_scope_count == 0`).
 
----
+### Dataset Versions, Checksums & Query Counts
 
-## 3. Benchmark Results Summary (`v2.0.0`)
+| Dataset (`2.0.0`) | SHA-256 Checksum | Total | Evaluated | Empty-Rel Skipped | Pending Skipped | Non-Pending Executed |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: |
+| `eval/datasets/vidscope_gold_v2.json` | `1637ecb2e94f26d1b1de6cca795126b3c4d0d6af4451787ee6f8a5962dad7a7b` | `20` | `17` | `2` | `1` | `19` |
+| `eval/datasets/vidscope_contradictions_v2.json` | `91b66db64042f73aace1645f2454caa8c358a6a32de8b58bcbb54571095e2abf` | `10` | `8` | `1` | `1` | `9` |
+| `eval/datasets/vidscope_kg_gold_v2.json` | `0f01e5376a84581457a08a782ed26de4c12b9d565d41a413a7d4990491c78887` | `9` | `8` | `0` | `1` | `8` |
 
-### Measured Live Keyword Baselines (`eval/reports/day7_keyword_summary.json`)
-
-| Dataset (`2.0.0`) | Mode | Evaluated / Skipped (Empty / Pending) | Scope Validated | MRR | Recall@1 | Recall@5 | Recall@10 | Precision@1 | Precision@5 | Precision@10 | nDCG@5 | nDCG@10 | Mean / P95 Latency (ms) | Artifact |
-| :--- | :--- | :---: | :---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
-| `vidscope_gold_v2` | `keyword` | `17 / 3` (`2` / `1`) | `True` | `0.764706` | `0.120472` | `0.364846` | `0.472829` | `0.647059` | `0.400000` | `0.258824` | `0.459799` | `0.482405` | `704.29` / `792.35` | `eval/reports/day7_keyword_vidscope_gold_v2_0_0.json` |
-| `vidscope_contradictions_v2` | `keyword` | `8 / 2` (`1` / `1`) | `True` | `0.531250` | `0.072917` | `0.256061` | `0.360227` | `0.375000` | `0.275000` | `0.175000` | `0.300768` | `0.339713` | `697.47` / `732.30` | `eval/reports/day7_keyword_vidscope_contradictions_v2_0_0.json` |
-| `vidscope_kg_gold_v2` | `keyword` | `8 / 1` (`0` / `1`) | `True` | `0.729167` | `0.091815` | `0.327530` | `0.371280` | `0.625000` | `0.450000` | `0.262500` | `0.469023` | `0.434437` | `684.62` / `706.90` | `eval/reports/day7_keyword_vidscope_kg_gold_v2_0_0.json` |
-
-### Live Semantic & Hybrid `v2.0.0` Benchmarks
-
-| Dataset (`2.0.0`) | Mode | Status | Reason |
-| :--- | :--- | :---: | :--- |
-| `vidscope_gold_v2` | `semantic`, `hybrid` | **BLOCKED / NOT EXECUTED** | Halted before issuing live Gemini query calls per explicit user STOP command (`13:56–13:57+05:30`). Corpus vectors are ready (`1,178/1,178`). |
-| `vidscope_contradictions_v2` | `semantic`, `hybrid` | **BLOCKED / NOT EXECUTED** | Same as above |
-| `vidscope_kg_gold_v2` | `semantic`, `hybrid` | **BLOCKED / NOT EXECUTED** | Same as above |
+### Retrieval Configurations
+- **Keyword Baseline (preserved Day 7 run):** `postgresql_fts` / `postgres18_fts_simple_v2`, `simple` FTS config + quorum/IDF relaxation + neighbor window, `max_segments=10`.
+- **Semantic Live Run:** `google_gemini` / `gemini-embedding-001_d1536`, `RETRIEVAL_QUERY` 1536d L2-normalized cosine search via `pgvector` HNSW, `max_segments=10`.
+- **Hybrid Live Run:** `google_gemini+postgresql_fts` / `gemini-embedding-001_d1536_rrf_k60`, RRF fusion (`search_rrf_k=60`) over `SemanticSearchService` + `KeywordSearchService`, `max_segments=10`.
 
 ---
 
-## 4. Reproducible Commands (Ready When Approved to Issue Live Query Embeddings)
+## 3. Side-by-Side Comparison: Keyword vs. Semantic vs. Hybrid (`v2.0.0`)
 
-With `1,178 / 1,178` vectors stored in `eval-corpus-v2`, running `SearchMode.SEMANTIC` followed by `SearchMode.HYBRID` across `vidscope_gold_v2.json`, `vidscope_contradictions_v2.json`, and `vidscope_kg_gold_v2.json` via `MultiVideoEvidenceRetriever.retrieve(..., mode=..., max_segments=10)` and `UnifiedEvaluationRunner.evaluate(..., require_verified_scope=True)` requires `36` query embeddings per cold pass (`72` total if cache-cleared between modes). Do **not** execute until user explicitly approves resuming live Gemini calls.
+All metrics are computed by `UnifiedEvaluationRunner` (`EVALUATOR_VERSION = 0.5.0`, `k_values = [1, 3, 5, 10]`, `input_provenance = "actual_application_output"`, `scope_validated = True`). Keyword metrics come verbatim from `eval/reports/day7_keyword_summary.json`; Semantic and Hybrid metrics come verbatim from `eval/reports/day7_semantic_hybrid_summary.json`.
+
+### A. `vidscope_gold_v2` (Evaluated: `17`, Skipped: `3` [`empty_relevance_set=2`, `pending_annotation=1`])
+
+| Metric | Keyword | Semantic | Hybrid (RRF k=60) | Best Mode |
+| :--- | ---: | ---: | ---: | :---: |
+| **MRR** | `0.764706` | `0.745098` | **`0.803922`** | Hybrid |
+| **Recall@1** | `0.120472` | `0.111648` | **`0.123833`** | Hybrid |
+| **Recall@5** | `0.364846` | `0.426004` | **`0.457470`** | Hybrid |
+| **Recall@10** | `0.472829` | **`0.561741`** | `0.543651` | Semantic |
+| **Precision@1** | **`0.647059`** | `0.588235` | **`0.647059`** | Tied (KW/HYB) |
+| **Precision@5** | `0.400000` | `0.470588` | **`0.482353`** | Hybrid |
+| **Precision@10** | `0.258824` | **`0.317647`** | `0.294118` | Semantic |
+| **nDCG@5** | `0.459799` | `0.480294` | **`0.506849`** | Hybrid |
+| **nDCG@10** | `0.482405` | `0.521625` | **`0.529079`** | Hybrid |
+| **Mean Latency (ms)** | `704.29` | `1214.67` *(cold embed)* | `805.16` *(cached vec)* | Keyword |
+| **P95 Latency (ms)** | `792.35` | `2751.12` *(cold embed)* | `924.41` *(cached vec)* | Keyword |
+
+### B. `vidscope_contradictions_v2` (Evaluated: `8`, Skipped: `2` [`empty_relevance_set=1`, `pending_annotation=1`])
+
+| Metric | Keyword | Semantic | Hybrid (RRF k=60) | Best Mode |
+| :--- | ---: | ---: | ---: | :---: |
+| **MRR** | **`0.531250`** | `0.426042` | `0.421875` | Keyword |
+| **Recall@1** | **`0.072917`** | `0.052083` | `0.041667` | Keyword |
+| **Recall@5** | `0.256061` | `0.170833` | **`0.261364`** | Hybrid |
+| **Recall@10** | `0.360227` | `0.296780` | **`0.395644`** | Hybrid |
+| **Precision@1** | **`0.375000`** | `0.250000` | `0.250000` | Keyword |
+| **Precision@5** | **`0.275000`** | `0.175000` | **`0.275000`** | Tied (KW/HYB) |
+| **Precision@10** | `0.175000` | `0.150000` | **`0.212500`** | Hybrid |
+| **nDCG@5** | **`0.300768`** | `0.212654` | `0.286232` | Keyword |
+| **nDCG@10** | **`0.339713`** | `0.263937` | `0.332982` | Keyword |
+| **Mean Latency (ms)** | `697.47` | `1130.95` *(cold embed)* | `804.16` *(cached vec)* | Keyword |
+| **P95 Latency (ms)** | `732.30` | `1203.34` *(cold embed)* | `852.58` *(cached vec)* | Keyword |
+
+### C. `vidscope_kg_gold_v2` (Evaluated: `8`, Skipped: `1` [`pending_annotation=1`])
+
+| Metric | Keyword | Semantic | Hybrid (RRF k=60) | Best Mode |
+| :--- | ---: | ---: | ---: | :---: |
+| **MRR** | `0.729167` | `0.741667` | **`0.900000`** | Hybrid |
+| **Recall@1** | `0.091815` | `0.086458` | **`0.119940`** | Hybrid |
+| **Recall@5** | **`0.327530`** | `0.270089` | `0.315030` | Keyword |
+| **Recall@10** | `0.371280` | `0.419196` | **`0.433780`** | Hybrid |
+| **Precision@1** | `0.625000` | `0.625000` | **`0.875000`** | Hybrid |
+| **Precision@5** | **`0.450000`** | `0.375000` | **`0.450000`** | Tied (KW/HYB) |
+| **Precision@10** | `0.262500` | `0.287500` | **`0.300000`** | Hybrid |
+| **nDCG@5** | `0.469023` | `0.398504` | **`0.520844`** | Hybrid |
+| **nDCG@10** | `0.434437` | `0.433750` | **`0.506460`** | Hybrid |
+| **Mean Latency (ms)** | `684.62` | `1118.87` *(cold embed)* | `786.40` *(cached vec)* | Keyword |
+| **P95 Latency (ms)** | `706.90` | `1181.25` *(cold embed)* | `816.92` *(cached vec)* | Keyword |
 
 ---
 
-## 5. Immutability Verification
+## 4. API Usage, Query Counts, Telemetry & Generated Artifacts
 
-Day 5 baseline artifacts (`eval/reports/day5_*`), `v1.1.0` datasets, `v2.0.0` datasets, `eval/reports/day7_keyword_*`, and `alembic/` migrations have zero modifications (`git diff HEAD` empty across all protected paths).
+- **API Calls & Errors:** `36` live Gemini `embed_query` requests in Semantic Pass (`19 + 9 + 8`), `36` LRU cache hits (`0` additional API requests) in Hybrid Pass, `0` errors across all `72` retrieval queries.
+- **Latency Methodology Note:** Semantic latencies (`1118.87–1214.67 ms` mean, `1181.25–2751.12 ms` p95) reflect cold live Gemini `embed_query` network calls + Neon `pgvector` SQL execution. Hybrid latencies (`786.40–805.16 ms` mean, `816.92–924.41 ms` p95) benefited from warm in-process `GeminiEmbeddingService` LRU query vector caching and measure Neon `pgvector` + GIN FTS + RRF execution; uncached Hybrid calls in production include the Gemini `embed_query` round-trip (~`300–500 ms`).
+- **Persisted JSON & Markdown Artifacts:**
+  - Summary: `eval/reports/day7_semantic_hybrid_summary.json`
+  - Semantic: `eval/reports/day7_semantic_vidscope_gold_v2_2_0_0.{json,md}`, `eval/reports/day7_semantic_vidscope_contradictions_v2_2_0_0.{json,md}`, `eval/reports/day7_semantic_vidscope_kg_gold_v2_2_0_0.{json,md}`
+  - Hybrid: `eval/reports/day7_hybrid_vidscope_gold_v2_2_0_0.{json,md}`, `eval/reports/day7_hybrid_vidscope_contradictions_v2_2_0_0.{json,md}`, `eval/reports/day7_hybrid_vidscope_kg_gold_v2_2_0_0.{json,md}`
+  - Preserved Keyword & Day 5 artifacts: zero files overwritten or modified (`eval/reports/day7_keyword_*`, `eval/reports/day5_*`, `v1.1.0`/`v2.0.0` datasets, and `alembic/` all untouched).
+
+---
+
+## 5. Known Limitations & Reproduction Commands
+
+- **Hybrid Cache Warmth:** As documented above, executing Semantic first and Hybrid second in the same process saved `36` Free Tier API calls via the production LRU cache, so Hybrid's measured latency excludes redundant Gemini `embed_query` HTTP latency.
+- **Pending Positive-Conflict Examples:** `VG-14` (`vidscope_gold_v2`), `CONTRA-06` (`vidscope_contradictions_v2`), and `KG-06` (`vidscope_kg_gold_v2`) remain `needs_annotation` and cleanly skipped (`pending_annotation: 1` per suite).
+
+```powershell
+# Verify evaluation framework compatibility against all stored reports & datasets
+.\.venv\Scripts\python.exe -m pytest tests/evaluation -q
+
+# Inspect the full machine-readable live benchmark summary
+Get-Content eval\reports\day7_semantic_hybrid_summary.json
+```

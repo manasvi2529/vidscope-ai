@@ -1,9 +1,5 @@
 # VIDSCOPE AI — Multi-Video Intelligence & Evidence Analysis Platform
 
-**VIDSCOPE AI** is a workspace-isolated multi-video Retrieval-Augmented Generation (RAG), knowledge graph, and deterministic evaluation platform built with **Python**, **Streamlit**, **Neon PostgreSQL 18 (`pgvector`)**, **SQLAlchemy 2.0**, **Alembic**, and **Google Gemini**.
-
----
-
 ## 1. Project Overview
 
 **VIDSCOPE AI** is a workspace-isolated multi-video Retrieval-Augmented Generation (RAG), knowledge graph, and deterministic evaluation platform built with **Python**, **Streamlit**, **Neon PostgreSQL 18 (`pgvector`)**, **SQLAlchemy 2.0**, **Alembic**, and **Google Gemini**.
@@ -28,7 +24,7 @@ Conventional single-document RAG pipelines break down when researching multi-lec
 
 ---
 
-## 3. Key Features
+## 4. Key Features
 
 - **YouTube Ingestion & Fallback Uploads:** Parses `youtube.com/watch?v=`, `youtu.be/`, `/shorts/`, `/live/`, and `/embed/` URLs; extracts accessible captions and public metadata; falls back cleanly to `.srt`, `.vtt`, `.txt`, and `.json` uploads (5 MiB limit + path sanitization) when captions are unavailable.
 - **Embeddings & Hybrid Retrieval:** `gemini-embedding-001` (1536d L2-normalized vectors, LRU query cache) + `pgvector` cosine HNSW + PostgreSQL 18 GIN full-text search with Day 6 relaxed quorum/IDF/bigram/window scoring + Reciprocal Rank Fusion (`fuse_rrf`) + SQL `ROW_NUMBER()` multi-video batching.
@@ -38,7 +34,7 @@ Conventional single-document RAG pipelines break down when researching multi-lec
 
 ---
 
-## 4. Architecture Overview
+## 5. Architecture Overview
 
 ```text
 YouTube / Transcript Upload
@@ -56,7 +52,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for schema migrations (`0001`�
 
 ---
 
-## 5. Technology Stack
+## 6. Technology Stack
 
 - **Frontend:** Streamlit (`>=1.42.0`)
 - **Database & Vector Search:** Neon PostgreSQL 18, `pgvector` (`0.8.7`), SQLAlchemy `2.0`, Alembic (`0004_knowledge_graph_reports`)
@@ -65,7 +61,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for schema migrations (`0001`�
 
 ---
 
-## 6. RAG Pipeline, Hybrid Retrieval & Knowledge Graph
+## 7. RAG Pipeline, Hybrid Retrieval & Knowledge Graph
 
 - **RAG Pipeline (`ingestion/` -> `answering/`):** Validates YouTube URLs or `.srt`/`.vtt`/`.txt`/`.json` uploads (<= 5 MiB), deduplicates segments per workspace via SHA-256, retrieves evidence through `MultiVideoEvidenceRetriever`, scores sufficiency (`SufficiencyEvaluator`), prompts Gemini with transient `E1..En` handles, validates every returned ID inside `CitationValidator`, and explicitly abstains when evidence is missing.
 - **Hybrid Retrieval (`retrieval/`):** Pairs 1536d L2-normalized `gemini-embedding-001` cosine HNSW search (`SemanticSearchService`) with relaxed quorum/IDF/bigram/window PostgreSQL 18 GIN full-text search (`KeywordSearchService` + `query_builder.py`, `simple` FTS config), merged via scale-invariant Reciprocal Rank Fusion (`fuse_rrf`) and batched SQL `ROW_NUMBER()` multi-video partitioning.
@@ -73,10 +69,10 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for schema migrations (`0001`�
 
 ---
 
-## 7. Installation Instructions (Windows PowerShell)
+## 8. Installation Instructions (Windows PowerShell)
 
 ```powershell
-git clone <your-repo-url>
+git clone https://github.com/manasvi2529/vidscope-ai.git
 cd vidscope-ai
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
@@ -87,7 +83,7 @@ pip install -e . --no-deps
 
 ---
 
-## 8. Environment Configuration
+## 9. Environment Configuration
 
 ```powershell
 Copy-Item .env.example .env
@@ -100,7 +96,7 @@ Populate `.env` (never commit `.env` or `.streamlit/secrets.toml`):
 
 ---
 
-## 9. Database Setup & Migrations
+## 10. Database Setup & Migrations
 
 ```powershell
 # Verify runtime environment & Neon pgvector connectivity
@@ -112,7 +108,7 @@ Populate `.env` (never commit `.env` or `.streamlit/secrets.toml`):
 
 ---
 
-## 10. Application Startup Instructions
+## 11. Application Startup Instructions
 
 ```powershell
 .\.venv\Scripts\streamlit.exe run app.py
@@ -122,11 +118,11 @@ Open `http://localhost:8501`.
 
 ---
 
-## 11. Evaluation Methodology & Benchmarks
+## 12. Evaluation Methodology & Benchmarks
 
 ### Evaluation Methodology
-- Evaluates retrieval (`MRR`, `Recall@K`, `CappedRecall@K`, `Precision@K`, `nDCG@K`), citation fidelity, abstention accuracy, contradiction classification, and knowledge graph extraction deterministically offline (`UnifiedEvaluationRunner`) with SHA-256 dataset checksums and strict workspace-scope provenance validation.
-- Keeps frozen `v1.1.0` benchmarks on `Default Workspace` separated from 5-video multi-creator `v2.0.0` datasets on isolated `eval-corpus-v2`, marking unexecuted or quota-blocked runs transparently as `unavailable`.
+- Evaluates retrieval (`MRR`, `Recall@K`, `CappedRecall@K`, `Precision@K`, `nDCG@K`), citation fidelity, abstention accuracy, contradiction classification, and knowledge graph extraction deterministically offline (`UnifiedEvaluationRunner`) with SHA-256 dataset checksums and strict workspace-scope provenance validation (`require_verified_scope=True`).
+- Keeps frozen `v1.1.0` benchmarks on `Default Workspace` separated from 5-video multi-creator `v2.0.0` datasets on isolated `eval-corpus-v2` (`1,178 / 1,178` segments embedded with `gemini-embedding-001`, `1536d`).
 
 ```powershell
 # Run offline evaluation suite (zero API or DB calls)
@@ -139,7 +135,7 @@ Open `http://localhost:8501`.
 .\.venv\Scripts\python.exe -m vidscope.evaluation.runner --help
 ```
 
-### Measured Keyword Benchmark Progression (Neon PostgreSQL 18)
+### Measured Keyword Progression (`v1.1.0` & `v2.0.0`, Neon PostgreSQL 18)
 
 | Dataset | Version | Workspace / Scope | Mode | Day 5 MRR | Day 6 MRR | Day 7 MRR | Day 7 Recall@10 | Day 7 Mean Latency |
 | :--- | :--- | :--- | :--- | ---: | ---: | ---: | ---: | ---: |
@@ -150,19 +146,37 @@ Open `http://localhost:8501`.
 | `vidscope_contradictions_v2` | `2.0.0` | `eval-corpus-v2` (5 videos, 2 creators) | `keyword` | — | — | `0.5313` | `0.3602` | `697.5 ms` |
 | `vidscope_kg_gold_v2` | `2.0.0` | `eval-corpus-v2` (5 videos, 2 creators) | `keyword` | — | — | `0.7292` | `0.3713` | `684.6 ms` |
 
+### Live `v2.0.0` Comparison: Keyword vs. Semantic vs. Hybrid RRF (`eval-corpus-v2`, `1,178 / 1,178` Embedded)
+
+Across `36` non-pending queries per mode (`33` scored + `3` empty-relevance excluded; pending examples `VG-14`, `CONTRA-06`, `KG-06` skipped; `0` errors; `scope_validated = True`):
+
+| Dataset (`2.0.0`) | Mode | MRR | Recall@10 | Precision@1 | nDCG@10 | Mean / P95 Latency |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: |
+| `vidscope_gold_v2` (`17` scored / `3` skipped) | `keyword` | `0.7647` | `0.4728` | `0.6471` | `0.4824` | `704.3 / 792.4 ms` |
+| `vidscope_gold_v2` | `semantic` | `0.7451` | **`0.5617`** | `0.5882` | `0.5216` | `1214.7 / 2751.1 ms` *(cold embed)* |
+| `vidscope_gold_v2` | `hybrid` | **`0.8039`** | `0.5437` | **`0.6471`** | **`0.5291`** | `805.2 / 924.4 ms` *(cached vec)* |
+| `vidscope_contradictions_v2` (`8` scored / `2` skipped) | `keyword` | **`0.5313`** | `0.3602` | **`0.3750`** | **`0.3397`** | `697.5 / 732.3 ms` |
+| `vidscope_contradictions_v2` | `semantic` | `0.4260` | `0.2968` | `0.2500` | `0.2639` | `1130.9 / 1203.3 ms` *(cold embed)* |
+| `vidscope_contradictions_v2` | `hybrid` | `0.4219` | **`0.3956`** | `0.2500` | `0.3330` | `804.2 / 852.6 ms` *(cached vec)* |
+| `vidscope_kg_gold_v2` (`8` scored / `1` skipped) | `keyword` | `0.7292` | `0.3713` | `0.6250` | `0.4344` | `684.6 / 706.9 ms` |
+| `vidscope_kg_gold_v2` | `semantic` | `0.7417` | `0.4192` | `0.6250` | `0.4338` | `1118.9 / 1181.2 ms` *(cold embed)* |
+| `vidscope_kg_gold_v2` | `hybrid` | **`0.9000`** | **`0.4338`** | **`0.8750`** | **`0.5065`** | `786.4 / 816.9 ms` *(cached vec)* |
+
+> **Latency & API Cache Note:** `Semantic` issued all `36` live cold Gemini `embed_query` requests, whereas `Hybrid` ran immediately afterward in the same process reusing those `36` vectors from `GeminiEmbeddingService`'s LRU query cache (`0` extra Gemini API calls). Live cold Hybrid queries therefore include one Gemini `embed_query` network round-trip in addition to Neon SQL + RRF execution.
+
 ---
 
-## 12. Deployment Instructions
+## 13. Deployment Instructions
 
+- **Streamlit Community Cloud (Recommended):** Connect GitHub repository `manasvi2529/vidscope-ai`, branch `master`, entrypoint `app.py` (`Python 3.13`), and configure `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, and `GOOGLE_API_KEY` via Streamlit Cloud Secrets (top-level keys only; `.streamlit/config.toml` enforces XSRF protection, 5 MiB upload cap, and `showErrorDetails = false`).
 - **Docker:** `docker build -t vidscope-ai:latest .` and `docker run --rm -p 8501:8501 -e DATABASE_URL=... -e GOOGLE_API_KEY=... vidscope-ai:latest`
-- **Streamlit Community Cloud:** Connect GitHub repository, set entrypoint to `app.py`, configure `DATABASE_URL` and `GOOGLE_API_KEY` in Secrets (`.streamlit/config.toml` already enforces XSRF protection, 5 MiB upload cap, and `showErrorDetails = false`).
 - **Render:** Use [`render.yaml`](render.yaml) (Docker runtime with `/_stcore/health`).
 
-See [docs/DEPLOYMENT_AND_TROUBLESHOOTING.md](docs/DEPLOYMENT_AND_TROUBLESHOOTING.md) for details.
+See [docs/DEPLOYMENT_AND_TROUBLESHOOTING.md](docs/DEPLOYMENT_AND_TROUBLESHOOTING.md) for full Secrets setup steps.
 
 ---
 
-## 13. Screenshots (Live Local Streamlit + Neon PostgreSQL 18)
+## 14. Screenshots (Live Local Streamlit + Neon PostgreSQL 18)
 
 | View | Capture |
 | :--- | :--- |
@@ -177,27 +191,31 @@ See [docs/DEPLOYMENT_AND_TROUBLESHOOTING.md](docs/DEPLOYMENT_AND_TROUBLESHOOTING
 
 ---
 
-## 14. Known Limitations
+## 15. Known Limitations
 
-- **Gemini Free Tier Embedding Quota:** On `eval-corpus-v2`, `950 / 1,178` transcript segments are completed (`228` remain failed/resumable in `Ilg3gGewQ5U` and `IHZwWFHWa-w`); live Semantic/Hybrid `v2.0.0` benchmarks remain blocked (`unavailable`) until the Gemini Free Tier `1,000` RPD limit resets or billing is enabled.
-- **Hosted YouTube Caption Blocking:** Cloud datacenter IPs may encounter YouTube rate limiting (`RequestBlocked`), making the `.srt`/`.vtt`/`.txt`/`.json` fallback uploader essential in production.
-- **Unannotated Positive Conflict Cases:** Neither 3Blue1Brown Chapters 1–3 nor the two StatQuest lectures contain genuine factual contradictions, so `VG-14` and `CONTRA-06` remain honestly marked `needs_annotation`.
+- **Gemini Free Tier Rate Limits:** Gemini Free Tier imposes `100` RPM / `1,000` RPD (`embed_content_free_tier_requests`) on `gemini-embedding-001` and daily limits on `gemini-3.5-flash`. While `eval-corpus-v2` (`1,178 / 1,178`) and `Default Workspace` (`592 / 592`) are fully embedded, large new corpora will require batched pacing or paid API billing.
+- **Hybrid Warm Query-Vector Latency in Benchmarks:** In the completed 36-query Day 7 benchmark workload, `Hybrid` reused the `36` cached query embeddings from `Semantic` in-process, so Hybrid latency reflects warm dual-index SQL + RRF execution rather than cold embedding latency.
+- **Hosted YouTube Caption Blocking:** Cloud datacenter IPs frequently encounter YouTube rate limiting (`RequestBlocked`), making the `.srt`/`.vtt`/`.txt`/`.json` fallback uploader essential in hosted deployments.
+- **Unannotated Positive Conflict Cases:** Neither 3Blue1Brown Chapters 1–3 nor the two StatQuest lectures contain genuine factual contradictions, so `VG-14`, `CONTRA-06`, and `KG-06` remain honestly marked `needs_annotation`.
 - **Lexical Answer Matching:** Deterministic `AnswerEvaluator` handles contractions and negation windows without an LLM, so deep semantic paraphrases still require optional opt-in LLM judging or human review.
 
 ---
 
-## 15. Future Improvements
+## 16. Future Improvements
 
-- Complete the remaining `228` `eval-corpus-v2` embeddings after quota reset (`~13:30:01+05:30`) and publish live Semantic vs. Hybrid RRF `v2.0.0` comparison baselines.
-- Add genuine curated positive-contradiction video pairs to resolve `CONTRA-06` and `VG-14`.
-- Run container smoke verification (`docker build` + `docker run`) and remote GitHub Actions CI upon repository push.
+- Add genuine curated positive-contradiction video pairs to resolve `VG-14`, `CONTRA-06`, and `KG-06`.
+- Measure cold-cache Hybrid latency separately once additional daily Gemini embedding budget is allocated.
+- Verify container image builds (`docker build`) in an environment with Docker Engine installed.
 
 ---
 
-## 16. Documentation & Final Release Reports
+## 17. Documentation & Final Release Reports
 
-- [Final Release Audit](FINAL_RELEASE_AUDIT.md)
+- [Final Release & Deployment Report](FINAL_RELEASE_AND_DEPLOYMENT_REPORT.md)
 - [Day 7 Final Semantic & Hybrid Benchmark Report](DAY7_FINAL_SEMANTIC_HYBRID_BENCHMARK_REPORT.md)
+- [Day 7 Completion & Quota Recovery Report](DAY7_FINAL_COMPLETION_AND_QUOTA_RECOVERY_REPORT.md)
+- [Day 7 Gemini Quota Root-Cause Report](DAY7_GEMINI_QUOTA_ROOT_CAUSE_REPORT.md)
+- [Final Release Audit](FINAL_RELEASE_AUDIT.md)
 - [Final Testing & Reliability Report](FINAL_TESTING_AND_RELIABILITY_REPORT.md)
 - [Final Deployment Readiness Report](FINAL_DEPLOYMENT_READINESS_REPORT.md)
 - [Final Portfolio & 25-Q&A Interview Guide](FINAL_PORTFOLIO_AND_INTERVIEW_GUIDE.md)

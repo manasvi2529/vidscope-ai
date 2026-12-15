@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -29,9 +30,29 @@ from vidscope.ui.research_view import render_research_tab
 from vidscope.ui.search_view import render_search_tab
 
 
+def _sync_streamlit_secrets_to_env() -> None:
+    """Expose top-level Streamlit Secrets keys to environment settings when unset."""
+    try:
+        secrets = st.secrets
+        for key in (
+            "DATABASE_URL",
+            "DATABASE_URL_UNPOOLED",
+            "GOOGLE_API_KEY",
+            "GEMINI_API_KEY",
+        ):
+            if not os.environ.get(key) and key in secrets:
+                val = secrets[key]
+                if isinstance(val, str) and val.strip():
+                    os.environ[key] = val.strip()
+    except Exception:
+        # No secrets.toml configured (standard .env / CI runtime)
+        pass
+
+
 @st.cache_resource
 def _get_session_factory():
     """Initialize cached SQLAlchemy engine and session factory."""
+    _sync_streamlit_secrets_to_env()
     settings = get_settings()
     configure_logging(settings.log_level)
     engine = create_db_engine(settings, unpooled=False)
@@ -40,6 +61,7 @@ def _get_session_factory():
 
 def main() -> None:
     """Render the VIDSCOPE AI Ingestion & Hybrid Retrieval application."""
+    _sync_streamlit_secrets_to_env()
     st.set_page_config(
         page_title="VIDSCOPE AI — Multi-Video Evidence Platform",
         page_icon="🎬",
