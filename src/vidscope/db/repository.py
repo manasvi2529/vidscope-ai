@@ -57,6 +57,8 @@ class VideoSummary:
     status: str
     segment_count: int
     created_at_iso: str
+    thumbnail_url: str | None = None
+    error_message: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -508,6 +510,8 @@ class VideoRepository:
                         status=row.status,
                         segment_count=row.segment_count,
                         created_at_iso=row.created_at.isoformat(),
+                        thumbnail_url=row.thumbnail_url,
+                        error_message=row.error_message,
                     )
                     for row in rows
                 ]

@@ -26,11 +26,13 @@ Conventional single-document RAG pipelines break down when researching multi-lec
 
 ## 4. Key Features
 
+- **Two Connected Product Experiences:** Opens with a Midnight Navy + Electric Blue SaaS **Public Landing Website** (`landing_view.py`) featuring top navigation, interactive product preview, architectural depth, and live-read benchmark tables; clicking **Launch Workspace** or **Start Investigating** transitions into the compact research **Application Workspace** (`Intelligence Home`, `Video Library`, `Evidence Explorer`, `Evidence Trail`, `Claim & Contradiction Lab`, `Knowledge Map`, `Research Studio`, and `Evaluation Center`).
+- **Signature Feature — Evidence Trail:** Traces every investigation along the explicit lineage `Video -> Transcript Segment -> Claim -> Evidence -> Finding`, surfacing supporting vs. conflicting excerpts, YouTube `?t=` jump links, evidence sufficiency, unresolved gaps, and human-review requirements.
 - **YouTube Ingestion & Fallback Uploads:** Parses `youtube.com/watch?v=`, `youtu.be/`, `/shorts/`, `/live/`, and `/embed/` URLs; extracts accessible captions and public metadata; falls back cleanly to `.srt`, `.vtt`, `.txt`, and `.json` uploads (5 MiB limit + path sanitization) when captions are unavailable.
 - **Embeddings & Hybrid Retrieval:** `gemini-embedding-001` (1536d L2-normalized vectors, LRU query cache) + `pgvector` cosine HNSW + PostgreSQL 18 GIN full-text search with Day 6 relaxed quorum/IDF/bigram/window scoring + Reciprocal Rank Fusion (`fuse_rrf`) + SQL `ROW_NUMBER()` multi-video batching.
-- **Evidence-Grounded Q&A & Contradiction Analysis:** Deduplicated multi-video evidence context, strict `E1..En` citation verification, explicit abstention on missing evidence, and cautious five-way contradiction classification.
-- **Workspace Knowledge Graph & Cited Reports:** Normalized PostgreSQL graph (`knowledge_nodes`, `knowledge_edges`, `knowledge_evidence`, `kg_extraction_checkpoints`) with composite workspace foreign keys, SVG subgraph preview, Markdown export, and XSS-escaped standalone HTML export.
-- **Evaluation & Benchmark Dashboard:** Reproducible `v1.1.0` and `v2.0.0` datasets, SHA-256 dataset checksums, measured latency telemetry, and read-only Streamlit Evaluation Benchmarks explorer.
+- **Evidence-Grounded Q&A & Contradiction Analysis:** Side-by-side Answer Canvas & Evidence Inspector, source-coverage badges (contributing vs. non-contributing videos), strict `E1..En` citation verification, explicit abstention on missing evidence, and cautious classification separating *Different explanations* from *Potential contradictions*.
+- **Knowledge Map & Research Studio:** Normalized PostgreSQL graph (`knowledge_nodes`, `knowledge_edges`, `knowledge_evidence`, `kg_extraction_checkpoints`) with composite workspace foreign keys, styled SVG subgraph explorer, and 8-section structured Research Briefs with Markdown and XSS-escaped HTML export.
+- **Evaluation Center:** Reproducible `v1.1.0` and `v2.0.0` datasets, SHA-256 dataset checksums, MRR comparison bar visuals, and explicit retrieval vs. answer methodology disclosures.
 
 ---
 
@@ -176,18 +178,19 @@ See [docs/DEPLOYMENT_AND_TROUBLESHOOTING.md](docs/DEPLOYMENT_AND_TROUBLESHOOTING
 
 ---
 
-## 14. Screenshots (Live Local Streamlit + Neon PostgreSQL 18)
+## 14. Screenshots (Verified Live Product & Neon PostgreSQL 18)
 
-| View | Capture |
+| Experience / View | Capture |
 | :--- | :--- |
-| Main Ingestion & Neon Status | ![Main Ingestion](docs/assets/01_main_ingestion.png) |
-| Multi-Creator Ingested Library | ![Ingested Library](docs/assets/02_ingested_library.png) |
-| Timestamped Transcript Browser | ![Transcript Segments](docs/assets/02b_transcript_segments.png) |
-| Live Multi-Video Keyword Search | ![Keyword Search Results](docs/assets/03_keyword_search_results.png) |
-| Research Intelligence Tabs | ![Research Intelligence](docs/assets/04_research_intelligence.png) |
-| Knowledge Graph Explorer | ![Knowledge Graph](docs/assets/05_knowledge_graph.png) |
-| Evidence-Backed Research Reports | ![Research Reports](docs/assets/06_research_reports.png) |
-| Measured Benchmark Results | ![Evaluation Benchmarks](docs/assets/07b_evaluation_benchmarks_measured.png) |
+| Public Landing Website — Hero & Traceability Graph | ![Landing Hero](docs/assets/saas_01_landing_hero.png) |
+| Public Landing Website — Saved Benchmark Showcase | ![Landing Benchmarks](docs/assets/saas_02_landing_benchmarks.png) |
+| Mobile Responsive Layout (`390×844`) | ![Landing Mobile](docs/assets/saas_03_landing_mobile.png) |
+| Intelligence Home — Guided Workspace Shell | ![Intelligence Home](docs/assets/saas_04_intelligence_home.png) |
+| Video Library — Multi-Creator Cards & Thumbnails | ![Video Library](docs/assets/saas_05_video_library.png) |
+| Live Keyword FTS Segment Search (`Evaluation Corpus v2`) | ![Keyword Search](docs/assets/saas_06_keyword_search.png) |
+| Evaluation Center — Semantic vs. Hybrid MRR & Tables | ![Evaluation Center](docs/assets/saas_07_evaluation_center.png) |
+
+_(Historical Day 9 development captures remain preserved under `docs/assets/01_*.png`–`07b_*.png`.)_
 
 ---
 

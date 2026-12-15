@@ -50,9 +50,13 @@ def _workspace_picker(pipeline: IngestionPipeline, *, key: str) -> str | None:
         ws.id: f"{ws.name} (Default)" if ws.is_default else ws.name
         for ws in workspaces
     }
+    ws_ids = [ws.id for ws in workspaces]
+    active_ws = st.session_state.get("active_workspace_id")
+    default_idx = ws_ids.index(active_ws) if active_ws in ws_ids else 0
     return st.selectbox(
         "Target Workspace",
-        options=[ws.id for ws in workspaces],
+        options=ws_ids,
+        index=default_idx,
         format_func=lambda wid: labels.get(wid, wid),
         key=key,
     )

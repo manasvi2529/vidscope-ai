@@ -33,6 +33,7 @@ from vidscope.core.exceptions import GenerationError, SearchError
 from vidscope.core.logging import get_logger
 from vidscope.db.repository import VideoRepository
 from vidscope.retrieval.hybrid_search import HybridSearchService
+from vidscope.retrieval.models import SearchMode
 
 logger = get_logger("answering.answer_engine")
 
@@ -124,6 +125,7 @@ class AnswerEngine:
         workspace_id: str,
         selected_video_ids: Sequence[str] | None = None,
         max_segments: int | None = None,
+        mode: SearchMode = SearchMode.HYBRID,
     ) -> AnswerResponse:
         """Answer a research question strictly from retrieved evidence in the selected workspace/videos."""
         cleaned_question = (question or "").strip()
@@ -135,6 +137,7 @@ class AnswerEngine:
             workspace_id=workspace_id,
             selected_video_ids=selected_video_ids,
             max_segments=max_segments or self._settings.qa_max_evidence_segments,
+            mode=mode,
         )
 
         target_video_ids = [v.id for v in bundle.selected_videos]

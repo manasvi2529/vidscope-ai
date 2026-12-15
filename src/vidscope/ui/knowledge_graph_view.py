@@ -1,4 +1,4 @@
-"""Streamlit Knowledge Graph builder, explorer, SVG visualizer, and provenance inspector."""
+"""Streamlit Knowledge Map builder, explorer, SVG visualizer, and provenance inspector."""
 
 from __future__ import annotations
 
@@ -15,16 +15,24 @@ from vidscope.knowledge.extractor import KnowledgeExtractionService
 from vidscope.knowledge.graph_builder import KnowledgeGraphBuilder
 from vidscope.knowledge.models import (
     GraphExplorationResult,
-    KnowledgeEdgeDTO,
     KnowledgeEvidenceRecord,
-    KnowledgeNodeDTO,
     NodeType,
     ProvenanceType,
 )
 from vidscope.knowledge.queries import KnowledgeGraphQueryService
 from vidscope.knowledge.repository import KnowledgeGraphRepository
+from vidscope.ui.theme import esc, status_pill_html
 
 _SVG_MAX_NODES = 20
+
+_NODE_TYPE_COLORS: dict[NodeType, tuple[str, str]] = {
+    NodeType.CONCEPT: ("#172554", "#60a5fa"),
+    NodeType.METHOD: ("#1e1b4b", "#a78bfa"),
+    NodeType.PROCESS: ("#0f293a", "#38bdf8"),
+    NodeType.ENTITY: ("#064e3b", "#34d399"),
+    NodeType.TECHNICAL_TERM: ("#1e293b", "#94a3b8"),
+    NodeType.CLAIM: ("#3b1c32", "#f472b6"),
+}
 
 
 def _build_kg_builder(
@@ -51,7 +59,7 @@ def _safe_error(exc: Exception, settings: Settings) -> None:
     if isinstance(exc, VidScopeError) and exc.hint:
         st.error(f"{msg} Hint: {sanitize_error_message(exc.hint, secret)}")
     else:
-        st.error(f"Knowledge Graph operation failed safely: {msg}")
+        st.error(f"Knowledge Map operation failed safely: {msg}")
 
 
 def _format_evidence_link(ev: KnowledgeEvidenceRecord) -> str:
@@ -82,7 +90,7 @@ def _render_evidence_records(records: list[KnowledgeEvidenceRecord], *, prefix_k
 
 
 def _render_svg_subgraph(exploration: GraphExplorationResult) -> None:
-    """Render a responsive SVG subgraph built strictly from persisted DB nodes and edges."""
+    """Render a styled SVG Knowledge Map from persisted Neon DB nodes and edges."""
     nodes = exploration.nodes[:_SVG_MAX_NODES]
     node_ids = {n.id for n in nodes}
     edges = [
@@ -93,12 +101,24 @@ def _render_svg_subgraph(exploration: GraphExplorationResult) -> None:
     if not nodes:
         return
 
-    width, height = 760, 420
+    st.markdown(
+        f"""
+        <div style="display:flex;flex-wrap:wrap;gap:0.45rem;margin-bottom:0.5rem;">
+            {status_pill_html("Center Node (Active Focus)", "blue")}
+            {status_pill_html("Solid Cyan: Direct / Paraphrased Edge", "blue")}
+            {status_pill_html("Dashed Amber: Model-Inferred Edge", "amber")}
+            {status_pill_html("Violet Border: Method / Process", "violet")}
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    width, height = 780, 430
     cx, cy = width / 2.0, height / 2.0
     coords: dict[str, tuple[float, float]] = {exploration.center_node.id: (cx, cy)}
     others = [n for n in nodes if n.id != exploration.center_node.id]
-    radius_x = 270.0
-    radius_y = 155.0
+    radius_x = 278.0
+    radius_y = 158.0
     for idx, node in enumerate(others):
         angle = (2.0 * math.pi * idx) / max(1, len(others))
         coords[node.id] = (
@@ -107,9 +127,9 @@ def _render_svg_subgraph(exploration: GraphExplorationResult) -> None:
         )
 
     svg_parts = [
-        f'<svg viewBox="0 0 {width} {height}" width="100%" height="360" '
+        f'<svg viewBox="0 0 {width} {height}" width="100%" height="380" '
         'xmlns="http://www.w3.org/2000/svg" '
-        'style="background:#0f172a;border-radius:10px;border:1px solid #334155;">'
+        'style="background:#070c18;border-radius:14px;border:1px solid rgba(148,163,184,0.22);">'
     ]
     for edge in edges:
         x1, y1 = coords[edge.source_node_id]
@@ -120,35 +140,38 @@ def _render_svg_subgraph(exploration: GraphExplorationResult) -> None:
         rel_label = html.escape(edge.relationship_type[:22])
         svg_parts.append(
             f'<line x1="{x1:.1f}" y1="{y1:.1f}" x2="{x2:.1f}" y2="{y2:.1f}" '
-            f'stroke="{stroke}" stroke-width="1.8" opacity="0.85"{dash}/>'
+            f'stroke="{stroke}" stroke-width="1.8" opacity="0.88"{dash}/>'
         )
         svg_parts.append(
-            f'<text x="{mx:.1f}" y="{my - 4:.1f}" fill="#cbd5e1" font-size="10" '
-            f'text-anchor="middle">{rel_label}</text>'
+            f'<text x="{mx:.1f}" y="{my - 5:.1f}" fill="#cbd5e1" font-size="10" '
+            f'font-family="JetBrains Mono, monospace" text-anchor="middle">{rel_label}</text>'
         )
 
     for node in nodes:
         nx, ny = coords[node.id]
         is_center = node.id == exploration.center_node.id
-        fill = "#2563eb" if is_center else "#1e293b"
-        stroke = "#93c5fd" if is_center else "#64748b"
+        fill_default, stroke_default = _NODE_TYPE_COLORS.get(
+            node.node_type, ("#121c32", "#64748b")
+        )
+        fill = "#2563eb" if is_center else fill_default
+        stroke = "#93c5fd" if is_center else stroke_default
         label = html.escape(
             node.canonical_name[:22] + ("..." if len(node.canonical_name) > 22 else "")
         )
         svg_parts.append(
-            f'<rect x="{nx - 70:.1f}" y="{ny - 16:.1f}" width="140" height="32" rx="8" '
-            f'fill="{fill}" stroke="{stroke}" stroke-width="1.5"/>'
+            f'<rect x="{nx - 74:.1f}" y="{ny - 18:.1f}" width="148" height="36" rx="9" '
+            f'fill="{fill}" stroke="{stroke}" stroke-width="{"2" if is_center else "1.4"}"/>'
         )
         svg_parts.append(
             f'<text x="{nx:.1f}" y="{ny + 4:.1f}" fill="#f8fafc" font-size="11" '
+            f'font-family="Plus Jakarta Sans, sans-serif" '
             f'font-weight="{"700" if is_center else "500"}" text-anchor="middle">{label}</text>'
         )
 
     svg_parts.append("</svg>")
     st.markdown("".join(svg_parts), unsafe_allow_html=True)
     st.caption(
-        "Database-backed subgraph preview (solid blue links = direct/paraphrased transcript edges; "
-        "dashed amber links = model-inferred relationships; capped at 20 nodes)."
+        "Subgraph preview capped at 20 connected entities from persisted Neon PostgreSQL knowledge tables."
     )
 
 
@@ -157,11 +180,12 @@ def render_knowledge_graph_tab(
     repository: VideoRepository,
     session_factory,
     settings: Settings,
+    active_workspace_id: str | None = None,
 ) -> None:
-    """Render Day 4 workspace Knowledge Graph construction and exploration UI."""
-    st.subheader("Workspace Knowledge Graph")
+    """Render Knowledge Map construction, entity search, interactive SVG map, and transcript provenance."""
+    st.markdown("## Knowledge Map")
     st.caption(
-        "Canonicalized concepts, entities, processes, claims, and relationships backed by verified Neon transcript provenance."
+        "Explore canonicalized concepts, methods, claims, and cross-video relationships backed by verified Neon transcript provenance."
     )
 
     try:
@@ -178,9 +202,12 @@ def render_knowledge_graph_tab(
         ws.id: f"{ws.name} (Default)" if ws.is_default else ws.name
         for ws in workspaces
     }
+    ws_ids = [ws.id for ws in workspaces]
+    default_idx = ws_ids.index(active_workspace_id) if active_workspace_id in ws_ids else 0
     selected_ws_id = st.selectbox(
-        "Knowledge Graph Workspace",
-        options=[ws.id for ws in workspaces],
+        "Knowledge Map Workspace",
+        options=ws_ids,
+        index=default_idx,
         format_func=lambda wid: ws_labels.get(wid, wid),
         key="kg_workspace_select",
     )
@@ -203,7 +230,7 @@ def render_knowledge_graph_tab(
     s3.metric("Pending", str(stats["pending_segments"]))
     s4.metric("Failed", str(stats["failed_segments"]))
 
-    with st.expander("Build / Update Workspace Knowledge Graph", expanded=False):
+    with st.expander("Advanced Settings: Build / Update Workspace Knowledge Map", expanded=False):
         build_video_ids = st.multiselect(
             "Videos to process (leave empty to process uncached segments across all workspace videos)",
             options=[v.id for v in videos],
@@ -243,7 +270,7 @@ def render_knowledge_graph_tab(
             )
 
     st.divider()
-    st.markdown("### Explore Stored Knowledge Graph")
+    st.markdown("### Explore Stored Knowledge Map")
     col_q, col_type, col_scope = st.columns([2, 1, 1])
     with col_q:
         search_q = st.text_input(
@@ -301,23 +328,26 @@ def render_knowledge_graph_tab(
         st.info("No matching knowledge nodes stored yet for this workspace/filter.")
         return
 
-    node_options = {
-        n.id: f"{n.canonical_name} [{n.node_type.value}] ({len(n.supporting_video_ids)} video(s), {n.evidence_count} excerpt(s))"
-        for n in nodes
-    }
-    selected_node_id = st.selectbox(
-        "Select concept/entity to inspect",
-        options=[n.id for n in nodes],
-        format_func=lambda nid: node_options.get(nid, nid),
-        key="kg_node_select",
-    )
-    depth = st.slider(
-        "Traversal depth (hops)",
-        min_value=1,
-        max_value=query_service.max_traversal_depth,
-        value=min(2, query_service.max_traversal_depth),
-        key="kg_depth_slider",
-    )
+    c_node, c_hop = st.columns([3, 1])
+    with c_node:
+        node_options = {
+            n.id: f"{n.canonical_name} [{n.node_type.value}] ({len(n.supporting_video_ids)} video(s), {n.evidence_count} excerpt(s))"
+            for n in nodes
+        }
+        selected_node_id = st.selectbox(
+            "Select concept/entity to inspect",
+            options=[n.id for n in nodes],
+            format_func=lambda nid: node_options.get(nid, nid),
+            key="kg_node_select",
+        )
+    with c_hop:
+        depth = st.slider(
+            "Traversal depth (hops)",
+            min_value=1,
+            max_value=query_service.max_traversal_depth,
+            value=min(2, query_service.max_traversal_depth),
+            key="kg_depth_slider",
+        )
 
     exploration = query_service.explore_concept(
         workspace_id=selected_ws_id,
@@ -326,18 +356,27 @@ def render_knowledge_graph_tab(
     )
     center = exploration.center_node
 
-    st.markdown(f"#### {center.canonical_name} (`{center.node_type.value}`)")
-    if center.description:
-        st.write(center.description)
-    st.caption(
-        f"Surface forms: {', '.join(center.surface_forms) or center.canonical_name} | "
-        f"Supporting videos: {', '.join(center.supporting_video_titles) or 'None'}"
+    st.markdown(
+        f"""
+        <div class="vs-card-elevated" style="margin:0.75rem 0;">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
+                <h3 style="margin:0;font-size:1.3rem;">{esc(center.canonical_name)}</h3>
+                {status_pill_html(center.node_type.value.upper(), "violet")}
+            </div>
+            <p style="margin:0.5rem 0 0.45rem 0;color:#cbd5e1;">{esc(center.description or "Canonical concept node.")}</p>
+            <div style="font-size:0.82rem;color:#94a3b8;">
+                <strong>Aliases:</strong> {esc(", ".join(center.surface_forms) or center.canonical_name)} ·
+                <strong>Sources:</strong> {esc(", ".join(center.supporting_video_titles) or "None")}
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
     )
 
     if len(exploration.nodes) > 1 or exploration.edges:
         _render_svg_subgraph(exploration)
 
-    st.markdown("**Supporting Transcript Evidence**")
+    st.markdown("**Supporting Transcript Provenance**")
     _render_evidence_records(center.evidence, prefix_key=f"node_{center.id}")
 
     st.markdown("**Related Concepts & Relationships**")
