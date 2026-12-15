@@ -12,7 +12,7 @@ from vidscope.core.exceptions import CitationValidationError
 from vidscope.ingestion.validator import build_timestamp_url, format_timestamp
 
 _EVIDENCE_ID_RE = re.compile(r"^\[?(E\d+)\]?$", re.IGNORECASE)
-_INLINE_EVIDENCE_RE = re.compile(r"\b(E\d+)\b")
+_INLINE_EVIDENCE_RE = re.compile(r"\b(E\d+)\b", re.IGNORECASE)
 _TIMESTAMP_TOLERANCE_SEC = 1e-3
 
 

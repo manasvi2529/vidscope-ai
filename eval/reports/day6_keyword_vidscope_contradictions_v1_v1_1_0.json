@@ -1,0 +1,751 @@
+{
+  "metadata": {
+    "code_revision": "d991bf8",
+    "dataset_checksum_sha256": "1dd9852807112a4c48b5b845b1ddd0976114999befd9a6e406c1bf96aceda273",
+    "dataset_id": "vidscope_contradictions_v1",
+    "dataset_version": "1.1.0",
+    "evaluation_mode": "offline",
+    "evaluator_version": "0.5.0",
+    "input_provenance": "actual_application_output",
+    "k_values": [
+      1,
+      3,
+      5,
+      10
+    ],
+    "model_provider": "postgres_fts_simple_quorum_v2",
+    "model_version": "postgresql_18_to_tsquery_relaxed",
+    "retrieval_method": "keyword",
+    "run_id": "eval_d8dcedc28113",
+    "run_timestamp": "2026-12-12T10:52:38.636411Z",
+    "schema_version": "1.0.0",
+    "workspace_scope_provenance": {
+      "requested_workspace_id": "1ab862ed-1527-4bb1-aa27-ba978024a0b8",
+      "scope_validated": true,
+      "unverified_example_count": 0,
+      "verified_example_count": 4,
+      "verified_workspace_id": "1ab862ed-1527-4bb1-aa27-ba978024a0b8"
+    }
+  },
+  "results": {
+    "answer_report": null,
+    "category_breakdown": {
+      "cross_video_concept": {
+        "retrieval.mrr": 1.0,
+        "retrieval.ndcg@1": 1.0,
+        "retrieval.recall@1": 0.166667
+      },
+      "different_perspectives": {
+        "retrieval.mrr": 0.5,
+        "retrieval.ndcg@1": 0.333333,
+        "retrieval.recall@1": 0.055556
+      }
+    },
+    "components_executed": [
+      "retrieval"
+    ],
+    "contradiction_report": null,
+    "dataset_checksum_sha256": "1dd9852807112a4c48b5b845b1ddd0976114999befd9a6e406c1bf96aceda273",
+    "dataset_id": "vidscope_contradictions_v1",
+    "dataset_version": "1.1.0",
+    "difficulty_breakdown": {
+      "hard": {
+        "retrieval.mrr": 0.5,
+        "retrieval.ndcg@1": 0.333333,
+        "retrieval.recall@1": 0.055556
+      },
+      "medium": {
+        "retrieval.mrr": 1.0,
+        "retrieval.ndcg@1": 1.0,
+        "retrieval.recall@1": 0.166667
+      }
+    },
+    "errors": [],
+    "evaluated_examples_count": 4,
+    "evaluation_mode": "offline",
+    "evaluator_version": "0.5.0",
+    "input_provenance": "actual_application_output",
+    "kg_report": null,
+    "limitations": [
+      "Offline deterministic evaluation over supplied retrieval results; metrics do not demonstrate live database/Gemini retrieval performance.",
+      "Dataset relevance evaluated against 'vidscope_contradictions_v1' v1.1.0.",
+      "Examples with empty relevant_segment_ids are accounted under skipped_examples and excluded from recall/MRR/nDCG denominators.",
+      "All 4 evaluated example(s) passed expected-workspace ('1ab862ed-1527-4bb1-aa27-ba978024a0b8') and selected-video scope validation via production adapters."
+    ],
+    "retrieval_report": {
+      "aggregate_metrics": {
+        "capped_recall@1": {
+          "evaluated_count": 4,
+          "k": 1,
+          "metadata": {
+            "per_example_scores": {
+              "CONTRA-01": 1.0,
+              "CONTRA-02": 0.0,
+              "CONTRA-03": 1.0,
+              "CONTRA-04": 0.0
+            },
+            "retrieval_method": "keyword",
+            "skipped_example_ids": []
+          },
+          "metric_name": "capped_recall_at_k",
+          "skipped_count": 0,
+          "value": 0.5
+        },
+        "capped_recall@10": {
+          "evaluated_count": 4,
+          "k": 10,
+          "metadata": {
+            "per_example_scores": {
+              "CONTRA-01": 0.3333333333333333,
+              "CONTRA-02": 0.2,
+              "CONTRA-03": 0.6666666666666666,
+              "CONTRA-04": 0.0
+            },
+            "retrieval_method": "keyword",
+            "skipped_example_ids": []
+          },
+          "metric_name": "capped_recall_at_k",
+          "skipped_count": 0,
+          "value": 0.3
+        },
+        "capped_recall@3": {
+          "evaluated_count": 4,
+          "k": 3,
+          "metadata": {
+            "per_example_scores": {
+              "CONTRA-01": 0.6666666666666666,
+              "CONTRA-02": 0.3333333333333333,
+              "CONTRA-03": 0.6666666666666666,
+              "CONTRA-04": 0.0
+            },
+            "retrieval_method": "keyword",
+            "skipped_example_ids": []
+          },
+          "metric_name": "capped_recall_at_k",
+          "skipped_count": 0,
+          "value": 0.41666666666666663
+        },
+        "capped_recall@5": {
+          "evaluated_count": 4,
+          "k": 5,
+          "metadata": {
+            "per_example_scores": {
+              "CONTRA-01": 0.4,
+              "CONTRA-02": 0.4,
+              "CONTRA-03": 0.6,
+              "CONTRA-04": 0.0
+            },
+            "retrieval_method": "keyword",
+            "skipped_example_ids": []
+          },
+          "metric_name": "capped_recall_at_k",
+          "skipped_count": 0,
+          "value": 0.35
+        },
+        "mrr": {
+          "evaluated_count": 4,
+          "k": null,
+          "metadata": {
+            "per_example_scores": {
+              "CONTRA-01": 1.0,
+              "CONTRA-02": 0.5,
+              "CONTRA-03": 1.0,
+              "CONTRA-04": 0.0
+            },
+            "retrieval_method": "keyword",
+            "skipped_example_ids": []
+          },
+          "metric_name": "mrr",
+          "skipped_count": 0,
+          "value": 0.625
+        },
+        "ndcg@1": {
+          "evaluated_count": 4,
+          "k": 1,
+          "metadata": {
+            "per_example_scores": {
+              "CONTRA-01": 1.0,
+              "CONTRA-02": 0.0,
+              "CONTRA-03": 1.0,
+              "CONTRA-04": 0.0
+            },
+            "retrieval_method": "keyword",
+            "skipped_example_ids": []
+          },
+          "metric_name": "ndcg_at_k",
+          "skipped_count": 0,
+          "value": 0.5
+        },
+        "ndcg@10": {
+          "evaluated_count": 4,
+          "k": 10,
+          "metadata": {
+            "per_example_scores": {
+              "CONTRA-01": 0.5805481191379718,
+              "CONTRA-02": 0.14388898828646743,
+              "CONTRA-03": 0.7313066517006723,
+              "CONTRA-04": 0.0
+            },
+            "retrieval_method": "keyword",
+            "skipped_example_ids": []
+          },
+          "metric_name": "ndcg_at_k",
+          "skipped_count": 0,
+          "value": 0.36393593978127786
+        },
+        "ndcg@3": {
+          "evaluated_count": 4,
+          "k": 3,
+          "metadata": {
+            "per_example_scores": {
+              "CONTRA-01": 0.7653606369886218,
+              "CONTRA-02": 0.0986939703219551,
+              "CONTRA-03": 0.7039180890341348,
+              "CONTRA-04": 0.0
+            },
+            "retrieval_method": "keyword",
+            "skipped_example_ids": []
+          },
+          "metric_name": "ndcg_at_k",
+          "skipped_count": 0,
+          "value": 0.3919931740861779
+        },
+        "ndcg@5": {
+          "evaluated_count": 4,
+          "k": 5,
+          "metadata": {
+            "per_example_scores": {
+              "CONTRA-01": 0.6061680178534538,
+              "CONTRA-02": 0.202533832423851,
+              "CONTRA-03": 0.639945385422766,
+              "CONTRA-04": 0.0
+            },
+            "retrieval_method": "keyword",
+            "skipped_example_ids": []
+          },
+          "metric_name": "ndcg_at_k",
+          "skipped_count": 0,
+          "value": 0.3621618089250177
+        },
+        "precision@1": {
+          "evaluated_count": 4,
+          "k": 1,
+          "metadata": {
+            "per_example_scores": {
+              "CONTRA-01": 1.0,
+              "CONTRA-02": 0.0,
+              "CONTRA-03": 1.0,
+              "CONTRA-04": 0.0
+            },
+            "retrieval_method": "keyword",
+            "skipped_example_ids": []
+          },
+          "metric_name": "precision_at_k",
+          "skipped_count": 0,
+          "value": 0.5
+        },
+        "precision@10": {
+          "evaluated_count": 4,
+          "k": 10,
+          "metadata": {
+            "per_example_scores": {
+              "CONTRA-01": 0.2,
+              "CONTRA-02": 0.2,
+              "CONTRA-03": 0.4,
+              "CONTRA-04": 0.0
+            },
+            "retrieval_method": "keyword",
+            "skipped_example_ids": []
+          },
+          "metric_name": "precision_at_k",
+          "skipped_count": 0,
+          "value": 0.2
+        },
+        "precision@3": {
+          "evaluated_count": 4,
+          "k": 3,
+          "metadata": {
+            "per_example_scores": {
+              "CONTRA-01": 0.6666666666666666,
+              "CONTRA-02": 0.3333333333333333,
+              "CONTRA-03": 0.6666666666666666,
+              "CONTRA-04": 0.0
+            },
+            "retrieval_method": "keyword",
+            "skipped_example_ids": []
+          },
+          "metric_name": "precision_at_k",
+          "skipped_count": 0,
+          "value": 0.41666666666666663
+        },
+        "precision@5": {
+          "evaluated_count": 4,
+          "k": 5,
+          "metadata": {
+            "per_example_scores": {
+              "CONTRA-01": 0.4,
+              "CONTRA-02": 0.4,
+              "CONTRA-03": 0.6,
+              "CONTRA-04": 0.0
+            },
+            "retrieval_method": "keyword",
+            "skipped_example_ids": []
+          },
+          "metric_name": "precision_at_k",
+          "skipped_count": 0,
+          "value": 0.35
+        },
+        "recall@1": {
+          "evaluated_count": 4,
+          "k": 1,
+          "metadata": {
+            "per_example_scores": {
+              "CONTRA-01": 0.16666666666666666,
+              "CONTRA-02": 0.0,
+              "CONTRA-03": 0.16666666666666666,
+              "CONTRA-04": 0.0
+            },
+            "retrieval_method": "keyword",
+            "skipped_example_ids": []
+          },
+          "metric_name": "recall_at_k",
+          "skipped_count": 0,
+          "value": 0.08333333333333333
+        },
+        "recall@10": {
+          "evaluated_count": 4,
+          "k": 10,
+          "metadata": {
+            "per_example_scores": {
+              "CONTRA-01": 0.3333333333333333,
+              "CONTRA-02": 0.18181818181818182,
+              "CONTRA-03": 0.6666666666666666,
+              "CONTRA-04": 0.0
+            },
+            "retrieval_method": "keyword",
+            "skipped_example_ids": []
+          },
+          "metric_name": "recall_at_k",
+          "skipped_count": 0,
+          "value": 0.2954545454545454
+        },
+        "recall@3": {
+          "evaluated_count": 4,
+          "k": 3,
+          "metadata": {
+            "per_example_scores": {
+              "CONTRA-01": 0.3333333333333333,
+              "CONTRA-02": 0.09090909090909091,
+              "CONTRA-03": 0.3333333333333333,
+              "CONTRA-04": 0.0
+            },
+            "retrieval_method": "keyword",
+            "skipped_example_ids": []
+          },
+          "metric_name": "recall_at_k",
+          "skipped_count": 0,
+          "value": 0.1893939393939394
+        },
+        "recall@5": {
+          "evaluated_count": 4,
+          "k": 5,
+          "metadata": {
+            "per_example_scores": {
+              "CONTRA-01": 0.3333333333333333,
+              "CONTRA-02": 0.18181818181818182,
+              "CONTRA-03": 0.5,
+              "CONTRA-04": 0.0
+            },
+            "retrieval_method": "keyword",
+            "skipped_example_ids": []
+          },
+          "metric_name": "recall_at_k",
+          "skipped_count": 0,
+          "value": 0.2537878787878788
+        }
+      },
+      "dataset_id": "vidscope_contradictions_v1",
+      "dataset_version": "1.1.0",
+      "evaluated_count": 4,
+      "example_results": [
+        {
+          "capped_recall_at_k": {
+            "1": 1.0,
+            "10": 0.3333333333333333,
+            "3": 0.6666666666666666,
+            "5": 0.4
+          },
+          "category": "different_perspectives",
+          "deduplicated_retrieved_segment_ids": [
+            1993,
+            1990,
+            1986,
+            1989
+          ],
+          "difficulty": "hard",
+          "example_id": "CONTRA-01",
+          "has_relevance_grades": true,
+          "latency_ms": null,
+          "matched_relevant_count": 2,
+          "matched_segment_ids": [
+            1993,
+            1990
+          ],
+          "mrr": 1.0,
+          "ndcg_at_k": {
+            "1": 1.0,
+            "10": 0.5805481191379718,
+            "3": 0.7653606369886218,
+            "5": 0.6061680178534538
+          },
+          "precision_at_k": {
+            "1": 1.0,
+            "10": 0.2,
+            "3": 0.6666666666666666,
+            "5": 0.4
+          },
+          "raw_retrieved_count": 4,
+          "recall_at_k": {
+            "1": 0.16666666666666666,
+            "10": 0.3333333333333333,
+            "3": 0.3333333333333333,
+            "5": 0.3333333333333333
+          },
+          "relevant_count": 6,
+          "relevant_segment_ids": [
+            1990,
+            1991,
+            1993,
+            1994,
+            1995,
+            2333
+          ],
+          "requested_workspace_id": "1ab862ed-1527-4bb1-aa27-ba978024a0b8",
+          "retrieval_method": "keyword",
+          "scope_validated": true,
+          "selected_video_ids": [
+            "b9aa4058-dc6a-482b-9e16-62b0e9d985c9",
+            "3eb1aaad-9435-45a5-8967-2b09083e7296"
+          ],
+          "unique_retrieved_count": 4,
+          "verified_workspace_id": "1ab862ed-1527-4bb1-aa27-ba978024a0b8",
+          "workspace_id": "1ab862ed-1527-4bb1-aa27-ba978024a0b8"
+        },
+        {
+          "capped_recall_at_k": {
+            "1": 0.0,
+            "10": 0.2,
+            "3": 0.3333333333333333,
+            "5": 0.4
+          },
+          "category": "different_perspectives",
+          "deduplicated_retrieved_segment_ids": [
+            1922,
+            2340,
+            1836,
+            2530,
+            1859,
+            2536,
+            2537,
+            2560
+          ],
+          "difficulty": "hard",
+          "example_id": "CONTRA-02",
+          "has_relevance_grades": true,
+          "latency_ms": null,
+          "matched_relevant_count": 2,
+          "matched_segment_ids": [
+            2340,
+            1859
+          ],
+          "mrr": 0.5,
+          "ndcg_at_k": {
+            "1": 0.0,
+            "10": 0.14388898828646743,
+            "3": 0.0986939703219551,
+            "5": 0.202533832423851
+          },
+          "precision_at_k": {
+            "1": 0.0,
+            "10": 0.2,
+            "3": 0.3333333333333333,
+            "5": 0.4
+          },
+          "raw_retrieved_count": 8,
+          "recall_at_k": {
+            "1": 0.0,
+            "10": 0.18181818181818182,
+            "3": 0.09090909090909091,
+            "5": 0.18181818181818182
+          },
+          "relevant_count": 11,
+          "relevant_segment_ids": [
+            1858,
+            1859,
+            1860,
+            2340,
+            2341,
+            2529,
+            2533,
+            2534,
+            2539,
+            2540,
+            2541
+          ],
+          "requested_workspace_id": "1ab862ed-1527-4bb1-aa27-ba978024a0b8",
+          "retrieval_method": "keyword",
+          "scope_validated": true,
+          "selected_video_ids": [
+            "b9aa4058-dc6a-482b-9e16-62b0e9d985c9",
+            "3eb1aaad-9435-45a5-8967-2b09083e7296"
+          ],
+          "unique_retrieved_count": 8,
+          "verified_workspace_id": "1ab862ed-1527-4bb1-aa27-ba978024a0b8",
+          "workspace_id": "1ab862ed-1527-4bb1-aa27-ba978024a0b8"
+        },
+        {
+          "capped_recall_at_k": {
+            "1": 1.0,
+            "10": 0.6666666666666666,
+            "3": 0.6666666666666666,
+            "5": 0.6
+          },
+          "category": "cross_video_concept",
+          "deduplicated_retrieved_segment_ids": [
+            1915,
+            2445,
+            1914,
+            2389,
+            2508,
+            2446,
+            2390,
+            2396
+          ],
+          "difficulty": "medium",
+          "example_id": "CONTRA-03",
+          "has_relevance_grades": true,
+          "latency_ms": null,
+          "matched_relevant_count": 4,
+          "matched_segment_ids": [
+            1915,
+            1914,
+            2508,
+            2446
+          ],
+          "mrr": 1.0,
+          "ndcg_at_k": {
+            "1": 1.0,
+            "10": 0.7313066517006723,
+            "3": 0.7039180890341348,
+            "5": 0.639945385422766
+          },
+          "precision_at_k": {
+            "1": 1.0,
+            "10": 0.4,
+            "3": 0.6666666666666666,
+            "5": 0.6
+          },
+          "raw_retrieved_count": 8,
+          "recall_at_k": {
+            "1": 0.16666666666666666,
+            "10": 0.6666666666666666,
+            "3": 0.3333333333333333,
+            "5": 0.5
+          },
+          "relevant_count": 6,
+          "relevant_segment_ids": [
+            1914,
+            1915,
+            2446,
+            2447,
+            2507,
+            2508
+          ],
+          "requested_workspace_id": "1ab862ed-1527-4bb1-aa27-ba978024a0b8",
+          "retrieval_method": "keyword",
+          "scope_validated": true,
+          "selected_video_ids": [
+            "b9aa4058-dc6a-482b-9e16-62b0e9d985c9",
+            "3eb1aaad-9435-45a5-8967-2b09083e7296"
+          ],
+          "unique_retrieved_count": 8,
+          "verified_workspace_id": "1ab862ed-1527-4bb1-aa27-ba978024a0b8",
+          "workspace_id": "1ab862ed-1527-4bb1-aa27-ba978024a0b8"
+        },
+        {
+          "capped_recall_at_k": {
+            "1": 0.0,
+            "10": 0.0,
+            "3": 0.0,
+            "5": 0.0
+          },
+          "category": "different_perspectives",
+          "deduplicated_retrieved_segment_ids": [
+            2588,
+            2587,
+            2576
+          ],
+          "difficulty": "hard",
+          "example_id": "CONTRA-04",
+          "has_relevance_grades": true,
+          "latency_ms": null,
+          "matched_relevant_count": 0,
+          "matched_segment_ids": [],
+          "mrr": 0.0,
+          "ndcg_at_k": {
+            "1": 0.0,
+            "10": 0.0,
+            "3": 0.0,
+            "5": 0.0
+          },
+          "precision_at_k": {
+            "1": 0.0,
+            "10": 0.0,
+            "3": 0.0,
+            "5": 0.0
+          },
+          "raw_retrieved_count": 3,
+          "recall_at_k": {
+            "1": 0.0,
+            "10": 0.0,
+            "3": 0.0,
+            "5": 0.0
+          },
+          "relevant_count": 12,
+          "relevant_segment_ids": [
+            2591,
+            2593,
+            2594,
+            2596,
+            2597,
+            2598,
+            2602,
+            2603,
+            2604,
+            2605,
+            2608,
+            2610
+          ],
+          "requested_workspace_id": "1ab862ed-1527-4bb1-aa27-ba978024a0b8",
+          "retrieval_method": "keyword",
+          "scope_validated": true,
+          "selected_video_ids": [
+            "3eb1aaad-9435-45a5-8967-2b09083e7296"
+          ],
+          "unique_retrieved_count": 3,
+          "verified_workspace_id": "1ab862ed-1527-4bb1-aa27-ba978024a0b8",
+          "workspace_id": "1ab862ed-1527-4bb1-aa27-ba978024a0b8"
+        }
+      ],
+      "is_offline_evaluation": true,
+      "k_values": [
+        1,
+        3,
+        5,
+        10
+      ],
+      "notes": [
+        "Offline deterministic evaluation over supplied retrieval results; metrics do not demonstrate live database/Gemini retrieval performance.",
+        "Dataset relevance evaluated against 'vidscope_contradictions_v1' v1.1.0.",
+        "Examples with empty relevant_segment_ids are accounted under skipped_examples and excluded from recall/MRR/nDCG denominators.",
+        "All 4 evaluated example(s) passed expected-workspace ('1ab862ed-1527-4bb1-aa27-ba978024a0b8') and selected-video scope validation via production adapters."
+      ],
+      "requested_workspace_id": "1ab862ed-1527-4bb1-aa27-ba978024a0b8",
+      "retrieval_method": "keyword",
+      "scope_validated": true,
+      "skipped_by_reason": {
+        "empty_relevance_set": 1,
+        "pending_annotation": 1
+      },
+      "skipped_count": 2,
+      "skipped_examples": [
+        {
+          "annotation_status": "verified_neon_evidence",
+          "category": "insufficient_evidence",
+          "detail": "Excluded from retrieval scoring because relevant_segment_ids is empty; not treated as a retrieval failure.",
+          "example_id": "CONTRA-05",
+          "reason": "empty_relevance_set",
+          "retrieved_segment_count": 4
+        },
+        {
+          "annotation_status": "needs_annotation",
+          "category": "candidate_contradiction",
+          "detail": "Excluded because annotation_status='needs_annotation'; pending examples are never scored as gold ground truth.",
+          "example_id": "CONTRA-06",
+          "reason": "pending_annotation",
+          "retrieved_segment_count": null
+        }
+      ],
+      "total_examples": 6,
+      "unverified_scope_count": 0,
+      "verified_scope_count": 4,
+      "verified_workspace_id": "1ab862ed-1527-4bb1-aa27-ba978024a0b8",
+      "workspace_id": "1ab862ed-1527-4bb1-aa27-ba978024a0b8"
+    },
+    "selected_example_ids": [
+      "CONTRA-01",
+      "CONTRA-02",
+      "CONTRA-03",
+      "CONTRA-04",
+      "CONTRA-05",
+      "CONTRA-06"
+    ],
+    "skip_reasons": {
+      "empty_relevance_set": 1,
+      "pending_annotation": 1
+    },
+    "skipped_examples_count": 2,
+    "total_dataset_examples": 6,
+    "warnings": []
+  },
+  "telemetry": {
+    "answer_generation_latency": {
+      "available": false,
+      "max_ms": null,
+      "mean_ms": null,
+      "min_ms": null,
+      "p95_ms": null,
+      "sample_count": 0,
+      "total_ms": null,
+      "unavailable_count": 0
+    },
+    "contradiction_latency": {
+      "available": false,
+      "max_ms": null,
+      "mean_ms": null,
+      "min_ms": null,
+      "p95_ms": null,
+      "sample_count": 0,
+      "total_ms": null,
+      "unavailable_count": 0
+    },
+    "enabled": true,
+    "evaluation_latency_ms": 2.2189,
+    "failure_counts": {},
+    "kg_latency": {
+      "available": false,
+      "max_ms": null,
+      "mean_ms": null,
+      "min_ms": null,
+      "p95_ms": null,
+      "sample_count": 0,
+      "total_ms": null,
+      "unavailable_count": 0
+    },
+    "per_example_processing_ms": {
+      "retrieval": 2.2156
+    },
+    "privacy_policy_note": "No API keys, database URLs, raw transcript content, or private user fields stored in telemetry.",
+    "retrieval_latency": {
+      "available": false,
+      "max_ms": null,
+      "mean_ms": null,
+      "min_ms": null,
+      "p95_ms": null,
+      "sample_count": 0,
+      "total_ms": null,
+      "unavailable_count": 5
+    },
+    "total_run_duration_ms": 5.2471
+  }
+}

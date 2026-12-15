@@ -11,6 +11,14 @@ from vidscope.retrieval.models import (
     SearchMode,
     SearchResult,
 )
+from vidscope.retrieval.query_builder import (
+    KeywordQueryPlan,
+    QueryConcept,
+    ScoredLexicalCandidate,
+    build_keyword_query_plan,
+    normalize_text_tokens,
+    score_and_rank_candidates,
+)
 from vidscope.retrieval.semantic_search import SemanticSearchService
 
 __all__ = [
@@ -19,10 +27,16 @@ __all__ = [
     "EmbeddingStatus",
     "GeminiEmbeddingService",
     "HybridSearchService",
+    "KeywordQueryPlan",
     "KeywordSearchService",
+    "QueryConcept",
+    "ScoredLexicalCandidate",
     "SearchMode",
     "SearchResult",
     "SemanticSearchService",
     "TranscriptEmbeddingPipeline",
+    "build_keyword_query_plan",
     "fuse_rrf",
+    "normalize_text_tokens",
+    "score_and_rank_candidates",
 ]

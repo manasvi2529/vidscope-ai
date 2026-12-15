@@ -270,10 +270,11 @@ def contradiction_prediction_from_report(
                 workspace_id=ws_clean,
             )
         )
-        segs_a.append(cand.citation_a.segment_id)
-        segs_b.append(cand.citation_b.segment_id)
-        vids_a.append(cand.video_id_a)
-        vids_b.append(cand.video_id_b)
+        if cand.label == predicted_label:
+            segs_a.append(cand.citation_a.segment_id)
+            segs_b.append(cand.citation_b.segment_id)
+            vids_a.append(cand.video_id_a)
+            vids_b.append(cand.video_id_b)
 
     return ContradictionPrediction(
         example_id=example_id,
@@ -357,11 +358,13 @@ class ContradictionEvaluator:
         pred: ContradictionPrediction,
     ) -> tuple[list[int], list[int], list[str], list[str]]:
         if pred.candidates:
+            matching = [c for c in pred.candidates if c.label == pred.predicted_label]
+            active = matching if matching else pred.candidates
             segs_a: list[int] = []
             segs_b: list[int] = []
             vids_a: list[str] = []
             vids_b: list[str] = []
-            for cand in pred.candidates:
+            for cand in active:
                 segs_a.extend(cand.segment_ids_a)
                 segs_b.extend(cand.segment_ids_b)
                 vids_a.extend(cand.video_ids_a)

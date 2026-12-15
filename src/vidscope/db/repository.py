@@ -684,19 +684,19 @@ class VideoRepository:
             return 0
         try:
             with session_scope(self._session_factory) as session:
-                for item in updates:
-                    session.execute(
-                        update(TranscriptSegment)
-                        .where(TranscriptSegment.id == item.segment_id)
-                        .values(
-                            embedding=item.embedding,
-                            embedding_model=item.model,
-                            embedding_dim=item.dimension,
-                            embedded_at=item.embedded_at,
-                            embedding_status="completed",
-                            embedding_error=None,
-                        )
-                    )
+                payloads = [
+                    {
+                        "id": item.segment_id,
+                        "embedding": item.embedding,
+                        "embedding_model": item.model,
+                        "embedding_dim": item.dimension,
+                        "embedded_at": item.embedded_at,
+                        "embedding_status": "completed",
+                        "embedding_error": None,
+                    }
+                    for item in updates
+                ]
+                session.execute(update(TranscriptSegment), payloads)
                 return len(updates)
         except SQLAlchemyError as exc:
             raise StorageError(

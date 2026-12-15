@@ -1,35 +1,199 @@
 # VIDSCOPE AI — Multi-Video Intelligence & Evidence Analysis Platform
 
-**Day 1 Deliverable:** Modular YouTube Video Ingestion Engine backed by **Neon PostgreSQL (PG 18)** with **`pgvector`** enabled and a **Streamlit** UI.
+**VIDSCOPE AI** is a workspace-isolated multi-video Retrieval-Augmented Generation (RAG), knowledge graph, and deterministic evaluation platform built with **Python**, **Streamlit**, **Neon PostgreSQL 18 (`pgvector`)**, **SQLAlchemy 2.0**, **Alembic**, and **Google Gemini**.
 
-## Architecture (Day 1)
+---
 
-- `src/vidscope/core/` — Pydantic Settings (`.env` / `SecretStr`), structured logging, typed domain exceptions.
-- `src/vidscope/ingestion/`
-  - `validator.py` — YouTube URL validation & ID extraction (`watch?v=`, `youtu.be/`, `/shorts/`, `/live/`, `/embed/`).
-  - `metadata.py` — Public oEmbed + metadata-only `yt-dlp` (`skip_download=True`) retrieval with `tenacity` retries.
-  - `transcriber.py` — `youtube-transcript-api` (v1.x) caption extraction with retry and explicit handling for disabled/missing/restricted tracks.
-  - `cleaner.py` — HTML entity decoding, Unicode NFKC normalization, whitespace normalization, exact timestamp preservation.
-  - `fallback.py` — `.srt`, `.vtt`, `.txt`, and `.json` transcript upload fallback parsers.
-  - `pipeline.py` — End-to-end orchestrator with progress callbacks and SHA-256 deduplication.
-- `src/vidscope/db/` — SQLAlchemy 2.0 ORM (`videos`, `transcript_segments`), Alembic migrations (`alembic/`), and repository layer.
-- `src/vidscope/ui/` & `app.py` — Streamlit ingestion status, fallback uploader, and Neon library viewer.
+## 1. Problem Statement
 
-## Setup & Commands (Windows PowerShell)
+Conventional single-document RAG pipelines break down when researching multi-lecture or multi-creator video corpora:
+- Plain text chunking strips timestamps and source URLs, preventing frame-accurate verification.
+- Cross-video queries frequently mix unrelated workspaces or silently fabricate consensus across distinct speakers.
+- Naive PostgreSQL full-text queries fail with zero recall on short subtitle cues when natural-language questions require all tokens via logical `AND`.
+- Most student RAG projects lack reproducible ground-truth benchmarks, abstention testing, or quota-safe error handling.
+
+---
+
+## 2. Why VIDSCOPE AI Is Useful
+
+VIDSCOPE AI treats every ingested lecture as **auditable, timestamped evidence** stored in PostgreSQL:
+- Every answer, cross-video comparison, contradiction candidate, knowledge graph edge, and research report claim is bound to persisted `transcript_segments.id` records and deep-linked YouTube timestamps (`?t=...`).
+- Strict **workspace isolation** keeps separate courses or evaluation corpora partitioned across relational foreign keys.
+- Offline **deterministic evaluation suites** (`v1.1.0` and `v2.0.0`) verify retrieval ranking, citation validity, abstention accuracy, and non-contradiction separation without relying on LLM-as-a-judge guesswork.
+
+---
+
+## 3. Key Features
+
+- **YouTube Ingestion & Fallback Uploads:** Parses `youtube.com/watch?v=`, `youtu.be/`, `/shorts/`, `/live/`, and `/embed/` URLs; extracts accessible captions and public metadata; falls back cleanly to `.srt`, `.vtt`, `.txt`, and `.json` uploads (5 MiB limit + path sanitization) when captions are unavailable.
+- **Embeddings & Hybrid Retrieval:** `gemini-embedding-001` (1536d L2-normalized vectors, LRU query cache) + `pgvector` cosine HNSW + PostgreSQL 18 GIN full-text search with Day 6 relaxed quorum/IDF/bigram/window scoring + Reciprocal Rank Fusion (`fuse_rrf`) + SQL `ROW_NUMBER()` multi-video batching.
+- **Evidence-Grounded Q&A & Contradiction Analysis:** Deduplicated multi-video evidence context, strict `E1..En` citation verification, explicit abstention on missing evidence, and cautious five-way contradiction classification.
+- **Workspace Knowledge Graph & Cited Reports:** Normalized PostgreSQL graph (`knowledge_nodes`, `knowledge_edges`, `knowledge_evidence`, `kg_extraction_checkpoints`) with composite workspace foreign keys, SVG subgraph preview, Markdown export, and XSS-escaped standalone HTML export.
+- **Evaluation & Benchmark Dashboard:** Reproducible `v1.1.0` and `v2.0.0` datasets, SHA-256 dataset checksums, measured latency telemetry, and read-only Streamlit Evaluation Benchmarks explorer.
+
+---
+
+## 4. Architecture Overview
+
+```text
+YouTube / Transcript Upload
+  -> Ingestion Pipeline (URL Validation, Metadata, Captions / Upload Fallback)
+  -> Transcript Storage (Neon PostgreSQL 18: workspaces, videos, transcript_segments)
+  -> Embedding Pipeline (gemini-embedding-001, 1536d L2-normalized, resumable backfill)
+  -> Neon PostgreSQL + pgvector (HNSW vector index + GIN tsvector('simple'))
+  -> Keyword / Semantic / Hybrid Retrieval (Query Builder + RRF + Multi-Video Batching)
+  -> Evidence-grounded Q&A (CitationValidator + SufficiencyEvaluator + ContradictionDetector)
+  -> Knowledge Graph and Research Reports (Provenance-locked Entities/Edges + MD/HTML Export)
+  -> Evaluation Framework (v1.1.0 / v2.0.0 Datasets, Metrics, Unified Runner & Benchmark UI)
+```
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for schema migrations (`0001`–`0004`) and module contracts.
+
+---
+
+## 5. Technology Stack
+
+- **Frontend:** Streamlit (`>=1.42.0`)
+- **Database & Vector Search:** Neon PostgreSQL 18, `pgvector` (`0.8.7`), SQLAlchemy `2.0`, Alembic (`0004_knowledge_graph_reports`)
+- **AI & Transcripts:** `google-genai` (`gemini-embedding-001`, `gemini-3.5-flash`), `youtube-transcript-api`, `yt-dlp`, `httpx`, `tenacity`
+- **Validation & Testing:** Pydantic v2, `pydantic-settings`, `pytest`, Streamlit `AppTest`
+
+---
+
+## 6. System Workflow
+
+1. **Ingest:** Submit a YouTube URL (or fallback file) scoped to a workspace; cleaned timestamped segments persist in Neon PostgreSQL with SHA-256 content deduplication.
+2. **Embed (when quota permits):** `TranscriptEmbeddingPipeline` indexes unembedded segments in batches with resumable failure tracking on rate limits or hard daily quota exhaustion.
+3. **Retrieve & Reason:** Select workspace/videos and query in Keyword, Semantic, or Hybrid mode; `MultiVideoEvidenceRetriever` deduplicates evidence with stage timing telemetry before synthesis and citation validation.
+4. **Graph & Report:** Incrementally extract provenance-tagged entities/edges into workspace graph tables and generate Markdown/HTML research briefs.
+5. **Evaluate:** Score offline bundles or live retrieval bundles against versioned gold datasets (`eval/datasets/`) via `python -m vidscope.evaluation.runner`.
+
+---
+
+## 7. Installation Instructions (Windows PowerShell)
 
 ```powershell
-# 1. Activate virtual environment
+git clone <your-repo-url>
+cd vidscope-ai
+python -m venv .venv
 .\.venv\Scripts\Activate.ps1
+pip install --upgrade pip
+pip install -r requirements.txt
+pip install -e . --no-deps
+```
 
-# 2. Apply database migrations (uses DATABASE_URL_UNPOOLED)
+---
+
+## 8. Environment Configuration
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Populate `.env` (never commit `.env` or `.streamlit/secrets.toml`):
+- `DATABASE_URL` — Neon pooled connection URL (`sslmode=require`)
+- `DATABASE_URL_UNPOOLED` — Neon direct connection URL (for Alembic DDL migrations)
+- `GOOGLE_API_KEY` — Google Gemini API key (optional when running Keyword-only search or offline tests)
+
+---
+
+## 9. Database Setup & Migrations
+
+```powershell
+# Verify runtime environment & Neon pgvector connectivity
+.\.venv\Scripts\python.exe -m vidscope.core.health
+
+# Apply schema migrations (0001 -> 0004_knowledge_graph_reports)
 .\.venv\Scripts\alembic.exe upgrade head
+```
 
-# 3. Run unit tests (fast, offline)
-.\.venv\Scripts\pytest.exe -m "not integration"
+---
 
-# 4. Run full suite including Neon Postgres + real YouTube video verification
-.\.venv\Scripts\pytest.exe
+## 10. Application Startup Instructions
 
-# 5. Launch Streamlit app
+```powershell
 .\.venv\Scripts\streamlit.exe run app.py
 ```
+
+Open `http://localhost:8501`.
+
+---
+
+## 11. Evaluation & Benchmark Instructions
+
+```powershell
+# Run offline evaluation suite (zero API or DB calls)
+.\.venv\Scripts\python.exe -m pytest tests/evaluation -q
+
+# Run full offline regression suite
+.\.venv\Scripts\python.exe -m pytest -m "not integration" -q
+
+# Inspect evaluation CLI options
+.\.venv\Scripts\python.exe -m vidscope.evaluation.runner --help
+```
+
+### Measured Keyword Benchmark Progression (Neon PostgreSQL 18)
+
+| Dataset | Version | Workspace / Scope | Mode | Day 5 MRR | Day 6 MRR | Day 7 MRR | Day 7 Recall@10 | Day 7 Mean Latency |
+| :--- | :--- | :--- | :--- | ---: | ---: | ---: | ---: | ---: |
+| `vidscope_gold_v1` | `1.1.0` | Default Workspace (2 videos) | `keyword` | `0.0000` | `0.8472` | `0.8472` | `0.5008` | `774.5 ms` |
+| `vidscope_contradictions_v1` | `1.1.0` | Default Workspace (2 videos) | `keyword` | `0.1250` | `0.6250` | `0.6250` | `0.2955` | `737.4 ms` |
+| `vidscope_kg_gold_v1` | `1.1.0` | Default Workspace (2 videos) | `keyword` | `0.0000` | `0.7000` | `0.7000` | `0.2950` | `679.7 ms` |
+| `vidscope_gold_v2` | `2.0.0` | `eval-corpus-v2` (5 videos, 2 creators) | `keyword` | — | — | `0.7647` | `0.4728` | `704.3 ms` |
+| `vidscope_contradictions_v2` | `2.0.0` | `eval-corpus-v2` (5 videos, 2 creators) | `keyword` | — | — | `0.5313` | `0.3602` | `697.5 ms` |
+| `vidscope_kg_gold_v2` | `2.0.0` | `eval-corpus-v2` (5 videos, 2 creators) | `keyword` | — | — | `0.7292` | `0.3713` | `684.6 ms` |
+
+---
+
+## 12. Deployment Instructions
+
+- **Docker:** `docker build -t vidscope-ai:latest .` and `docker run --rm -p 8501:8501 -e DATABASE_URL=... -e GOOGLE_API_KEY=... vidscope-ai:latest`
+- **Streamlit Community Cloud:** Connect GitHub repository, set entrypoint to `app.py`, configure `DATABASE_URL` and `GOOGLE_API_KEY` in Secrets (`.streamlit/config.toml` already enforces XSRF protection, 5 MiB upload cap, and `showErrorDetails = false`).
+- **Render:** Use [`render.yaml`](render.yaml) (Docker runtime with `/_stcore/health`).
+
+See [docs/DEPLOYMENT_AND_TROUBLESHOOTING.md](docs/DEPLOYMENT_AND_TROUBLESHOOTING.md) for details.
+
+---
+
+## 13. Screenshots (Live Local Streamlit + Neon PostgreSQL 18)
+
+| View | Capture |
+| :--- | :--- |
+| Main Ingestion & Neon Status | ![Main Ingestion](docs/assets/01_main_ingestion.png) |
+| Multi-Creator Ingested Library | ![Ingested Library](docs/assets/02_ingested_library.png) |
+| Timestamped Transcript Browser | ![Transcript Segments](docs/assets/02b_transcript_segments.png) |
+| Live Multi-Video Keyword Search | ![Keyword Search Results](docs/assets/03_keyword_search_results.png) |
+| Research Intelligence Tabs | ![Research Intelligence](docs/assets/04_research_intelligence.png) |
+| Knowledge Graph Explorer | ![Knowledge Graph](docs/assets/05_knowledge_graph.png) |
+| Evidence-Backed Research Reports | ![Research Reports](docs/assets/06_research_reports.png) |
+| Measured Benchmark Results | ![Evaluation Benchmarks](docs/assets/07b_evaluation_benchmarks_measured.png) |
+
+---
+
+## 14. Known Limitations
+
+- **Gemini Free Tier Embedding Quota:** On `eval-corpus-v2`, `900 / 1,178` transcript segments are embedded; `278` remain pending/failed until the Free Tier daily quota (`1,000` embed requests/day) resets or billing is enabled, so live Semantic/Hybrid `v2.0.0` benchmarks remain `unavailable`.
+- **Hosted YouTube Caption Blocking:** Cloud datacenter IPs may encounter YouTube rate limiting (`RequestBlocked`), making the `.srt`/`.vtt`/`.txt`/`.json` fallback uploader essential in production.
+- **Unannotated Positive Conflict Cases:** Neither 3Blue1Brown Chapters 1–3 nor the two StatQuest lectures contain genuine factual contradictions, so `VG-14` and `CONTRA-06` remain honestly marked `needs_annotation`.
+- **Lexical Answer Matching:** Deterministic `AnswerEvaluator` handles contractions and negation windows without an LLM, so deep semantic paraphrases still require optional opt-in LLM judging or human review.
+
+---
+
+## 15. Future Improvements
+
+- Complete the remaining `278` `eval-corpus-v2` embeddings after quota reset and publish live Semantic vs. Hybrid RRF `v2.0.0` comparison baselines.
+- Add genuine curated positive-contradiction video pairs to resolve `CONTRA-06` and `VG-14`.
+- Run container smoke verification (`docker build` + `docker run`) and remote GitHub Actions CI upon repository push.
+
+---
+
+## 16. Documentation Index
+
+- [System Architecture & Workflow](docs/ARCHITECTURE.md)
+- [Evaluation & Benchmark Guide](docs/EVALUATION.md)
+- [Deployment & Troubleshooting](docs/DEPLOYMENT_AND_TROUBLESHOOTING.md)
+- [Demo Script & Shot List](docs/DEMO_SCRIPT.md)
+- [Resume Bullets](docs/VIDSCOPE_RESUME_BULLETS.md)
+- [Portfolio & 20 Interview Q&As](docs/PORTFOLIO_AND_INTERVIEW_GUIDE.md)
+- [Day 9 Deployment & Validation Report](docs/DAY9_DEPLOYMENT_AND_VALIDATION_REPORT.md)
+- [Final Project Completion Report](docs/FINAL_PROJECT_COMPLETION_REPORT.md)

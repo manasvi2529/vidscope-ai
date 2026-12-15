@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import math
+import threading
+from collections import OrderedDict
 from collections.abc import Sequence
 from typing import Any
 
@@ -67,6 +69,7 @@ class GeminiEmbeddingService:
         settings: Settings | None = None,
         *,
         client: Any | None = None,
+        query_cache_maxsize: int = 128,
     ) -> None:
         self._settings = settings or get_settings()
         self._model = self._settings.gemini_embedding_model
@@ -74,6 +77,11 @@ class GeminiEmbeddingService:
         self._batch_size = min(
             max(1, self._settings.embedding_batch_size), _MAX_GEMINI_EMBED_BATCH
         )
+        self._query_cache_maxsize = max(0, int(query_cache_maxsize))
+        self._query_cache: OrderedDict[tuple[str, int, str], tuple[float, ...]] = OrderedDict()
+        self._query_cache_lock = threading.Lock()
+        self._query_cache_hits = 0
+        self._query_cache_misses = 0
         self._api_key_secret: str | None = None
         if client is not None:
             self._client = client
@@ -242,14 +250,49 @@ class GeminiEmbeddingService:
             dimension=self._dimension,
         )
 
-    def embed_query(self, query_text: str) -> list[float]:
-        """Embed a single search query using RETRIEVAL_QUERY."""
+    def clear_query_cache(self) -> None:
+        """Clear all cached query embedding vectors."""
+        with self._query_cache_lock:
+            self._query_cache.clear()
+            self._query_cache_hits = 0
+            self._query_cache_misses = 0
+
+    def query_cache_stats(self) -> dict[str, int]:
+        """Return bounded LRU cache telemetry (size, maxsize, hits, misses)."""
+        with self._query_cache_lock:
+            return {
+                "size": len(self._query_cache),
+                "maxsize": self._query_cache_maxsize,
+                "hits": self._query_cache_hits,
+                "misses": self._query_cache_misses,
+            }
+
+    def embed_query(self, query_text: str, *, use_cache: bool = True) -> list[float]:
+        """Embed a single search query using RETRIEVAL_QUERY with safe LRU caching."""
         if not isinstance(query_text, str) or not query_text.strip():
             raise EmbeddingValidationError(
                 "Search query cannot be empty when generating a query embedding."
             )
 
+        cleaned = query_text.strip()
+        cache_key = (self._model, self._dimension, cleaned)
+        if use_cache and self._query_cache_maxsize > 0:
+            with self._query_cache_lock:
+                cached = self._query_cache.get(cache_key)
+                if cached is not None:
+                    self._query_cache.move_to_end(cache_key)
+                    self._query_cache_hits += 1
+                    return list(cached)
+                self._query_cache_misses += 1
+
         vectors = self._invoke_and_validate(
-            [query_text.strip()], task_type=_QUERY_TASK_TYPE
+            [cleaned], task_type=_QUERY_TASK_TYPE
         )
-        return vectors[0]
+        vector = vectors[0]
+        if use_cache and self._query_cache_maxsize > 0:
+            with self._query_cache_lock:
+                self._query_cache[cache_key] = tuple(vector)
+                self._query_cache.move_to_end(cache_key)
+                while len(self._query_cache) > self._query_cache_maxsize:
+                    self._query_cache.popitem(last=False)
+        return vector

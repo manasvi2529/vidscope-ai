@@ -1,4 +1,4 @@
-"""VIDSCOPE AI Streamlit entrypoint (Day 1: YouTube Video Ingestion Engine)."""
+"""VIDSCOPE AI Streamlit entrypoint."""
 
 from __future__ import annotations
 
@@ -17,12 +17,13 @@ from vidscope.core.logging import configure_logging
 from vidscope.db.repository import VideoRepository
 from vidscope.db.session import create_db_engine, create_session_factory
 from vidscope.ingestion.pipeline import IngestionPipeline
+from vidscope.ui.evaluation_view import render_evaluation_tab
 from vidscope.ui.ingestion_view import (
     render_fallback_upload_tab,
     render_youtube_ingestion_tab,
 )
-from vidscope.ui.library_view import render_library_tab
 from vidscope.ui.knowledge_graph_view import render_knowledge_graph_tab
+from vidscope.ui.library_view import render_library_tab
 from vidscope.ui.reports_view import render_reports_tab
 from vidscope.ui.research_view import render_research_tab
 from vidscope.ui.search_view import render_search_tab
@@ -47,7 +48,7 @@ def main() -> None:
 
     st.title("🎬 VIDSCOPE AI")
     st.caption(
-        "Multi-Video Intelligence & Evidence Analysis Platform · Ingestion + Hybrid Retrieval"
+        "Multi-Video Intelligence & Evidence Analysis Platform · Hybrid RAG, Knowledge Graph & Evaluation"
     )
 
     settings = get_settings()
@@ -78,17 +79,19 @@ def main() -> None:
         st.divider()
         st.markdown(
             """
-            **Available Capabilities**
+            **Platform Capabilities**
             - YouTube URL & fallback transcript ingestion
-            - Timestamped Neon PostgreSQL persistence
-            - Gemini embeddings (`gemini-embedding-001`, 1536d)
-            - Semantic (`pgvector`), Keyword (`FTS`), & Hybrid (`RRF`) search
+            - Timestamped Neon PostgreSQL (`pgvector`) storage
+            - Semantic, Keyword (`FTS`), & Hybrid (`RRF`) search
+            - Evidence-grounded Q&A, Comparison & Contradiction checks
+            - Workspace Knowledge Graph & Cited Research Reports
+            - Versioned Gold Benchmarks & Offline Evaluation Suite
             """
         )
 
     pipeline = IngestionPipeline(repository=repository, settings=settings)
 
-    tab_url, tab_upload, tab_search, tab_library, tab_research, tab_kg, tab_reports = st.tabs(
+    tab_url, tab_upload, tab_search, tab_library, tab_research, tab_kg, tab_reports, tab_eval = st.tabs(
         [
             "YouTube URL Ingestion",
             "Transcript Upload Fallback",
@@ -97,6 +100,7 @@ def main() -> None:
             "Research Intelligence",
             "Knowledge Graph",
             "Research Reports",
+            "Evaluation Benchmarks",
         ]
     )
     with tab_url:
@@ -121,6 +125,8 @@ def main() -> None:
         render_reports_tab(
             repository=repository, session_factory=session_factory, settings=settings
         )
+    with tab_eval:
+        render_evaluation_tab()
 
 
 if __name__ == "__main__":

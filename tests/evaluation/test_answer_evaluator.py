@@ -584,3 +584,64 @@ def test_deterministic_repeated_execution_on_committed_gold_v1_dataset_and_opt_i
     assert failed_judged.llm_judge.score is None
     assert failed_judged.llm_judge.error is not None
     assert "AIzaFakeKey" not in failed_judged.llm_judge.error
+
+
+def test_answer_evaluator_contraction_negation_inversion_and_evidence_case_handling() -> None:
+    from vidscope.answering.citation_validator import extract_inline_evidence_ids
+
+    evaluator = AnswerEvaluator()
+
+    # 1. Case-insensitive inline evidence extraction for [e1], E2
+    assert extract_inline_evidence_ids("See [e1] and also e2.") == ["E1", "E2"]
+
+    # 2. Contraction expansion: "doesn't" == "does not"
+    ex_contract = _make_example(
+        "CON-1",
+        required_facts=["Gradient descent does not guarantee a global minimum"],
+    )
+    res_contract = evaluator.evaluate_example(
+        ex_contract,
+        AnswerPrediction(
+            example_id="CON-1",
+            answer_text="Gradient descent doesn't guarantee a global minimum in non-convex spaces [E1].",
+            answer_status=AnswerStatus.ANSWERED,
+            sufficiency_state=SufficiencyState.SUFFICIENT,
+            predicted_citation_ids=["E1"],
+            valid_evidence_ids=["E1"],
+            resolved_evidence_segment_ids=[101],
+            cited_segments=[_make_cited_record("E1", 101)],
+        ),
+    )
+    assert res_contract.required_facts_matched == ["Gradient descent does not guarantee a global minimum"]
+    assert res_contract.lexical_fact_coverage == pytest.approx(1.0)
+
+    # 3. Negation inversion guard: negated sentence must NOT match affirmative fact
+    ex_pos = _make_example(
+        "NEG-GUARD",
+        required_facts=["Gradient descent computes partial derivatives"],
+    )
+    res_neg = evaluator.evaluate_example(
+        ex_pos,
+        AnswerPrediction(
+            example_id="NEG-GUARD",
+            answer_text="Gradient descent never computes partial derivatives [E1].",
+            answer_status=AnswerStatus.ANSWERED,
+            sufficiency_state=SufficiencyState.SUFFICIENT,
+            predicted_citation_ids=["E1"],
+            valid_evidence_ids=["E1"],
+            resolved_evidence_segment_ids=[101],
+            cited_segments=[_make_cited_record("E1", 101)],
+        ),
+    )
+    assert res_neg.required_facts_matched == []
+    assert res_neg.lexical_fact_coverage == 0.0
+
+    # 4. Timestamp ordering validation rejects end_sec < start_sec
+    with pytest.raises(ValueError, match="end_sec"):
+        CitedEvidenceRecord(
+            evidence_id="E1",
+            video_id="vid-1",
+            segment_id=101,
+            start_sec=30.0,
+            end_sec=20.0,
+        )

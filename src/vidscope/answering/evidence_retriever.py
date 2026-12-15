@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import time
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
@@ -13,6 +14,17 @@ from vidscope.db.repository import VideoRepository, VideoSummary
 from vidscope.ingestion.validator import build_timestamp_url, format_timestamp
 from vidscope.retrieval.hybrid_search import HybridSearchService
 from vidscope.retrieval.models import SearchMode, SearchResult
+
+
+@dataclass(frozen=True, slots=True)
+class RetrievalTimingBreakdown:
+    """Measured stage timings (ms) for a retrieval execution."""
+
+    video_lookup_ms: float
+    search_ms: float
+    post_process_ms: float
+    total_ms: float
+    batched_multi_video: bool = False
 
 
 def _build_inclusion_reason(result: SearchResult) -> str:
@@ -49,7 +61,7 @@ def _format_video_display_names(videos: Sequence[VideoSummary]) -> dict[str, str
 
 @dataclass(frozen=True, slots=True)
 class ScopedEvidenceBundle:
-    """Scoped retrieval bundle with provenance and video-level contribution tracking."""
+    """Scoped retrieval bundle with provenance, contribution tracking, and timing."""
 
     workspace_id: str
     selected_videos: list[VideoSummary]
@@ -58,6 +70,7 @@ class ScopedEvidenceBundle:
     contributing_video_ids: list[str] = field(default_factory=list)
     non_contributing_video_ids: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
+    timing_breakdown: RetrievalTimingBreakdown | None = None
 
 
 class MultiVideoEvidenceRetriever:
@@ -83,7 +96,8 @@ class MultiVideoEvidenceRetriever:
         max_segments: int | None = None,
         mode: SearchMode = SearchMode.HYBRID,
     ) -> ScopedEvidenceBundle:
-        """Retrieve hybrid evidence scoped strictly to `workspace_id` and `selected_video_ids`."""
+        """Retrieve evidence scoped strictly to ``workspace_id`` and ``selected_video_ids``."""
+        t_total_start = time.perf_counter()
         cleaned_query = (query or "").strip()
         if not cleaned_query:
             raise SearchError("Question or topic cannot be empty.")
@@ -91,7 +105,10 @@ class MultiVideoEvidenceRetriever:
             raise SearchError("A valid workspace_id is required for retrieval.")
 
         max_total = max_segments or self._settings.qa_max_evidence_segments
+
+        t_vid_start = time.perf_counter()
         workspace_videos = self._repository.list_videos(workspace_id=workspace_id, limit=200)
+        video_lookup_ms = (time.perf_counter() - t_vid_start) * 1000.0
         video_by_id = {v.id: v for v in workspace_videos}
 
         requested_ids: list[str] = []
@@ -115,6 +132,7 @@ class MultiVideoEvidenceRetriever:
         target_video_id_set = {v.id for v in target_videos}
 
         if not target_videos:
+            total_ms = (time.perf_counter() - t_total_start) * 1000.0
             return ScopedEvidenceBundle(
                 workspace_id=workspace_id,
                 selected_videos=[],
@@ -123,9 +141,20 @@ class MultiVideoEvidenceRetriever:
                 contributing_video_ids=[],
                 non_contributing_video_ids=[],
                 notes=["The selected workspace currently contains no ingested videos."],
+                timing_breakdown=RetrievalTimingBreakdown(
+                    video_lookup_ms=round(video_lookup_ms, 3),
+                    search_ms=0.0,
+                    post_process_ms=0.0,
+                    total_ms=round(total_ms, 3),
+                    batched_multi_video=False,
+                ),
             )
 
+        t_search_start = time.perf_counter()
         raw_results: list[SearchResult] = []
+        batched_multi = False
+        multi_fn = getattr(self._search_service, "search_multi_video", None)
+
         if requested_ids and len(requested_ids) == 1:
             raw_results = self._search_service.search(
                 cleaned_query,
@@ -134,6 +163,18 @@ class MultiVideoEvidenceRetriever:
                 video_id=requested_ids[0],
                 limit=max_total,
             )
+        elif callable(multi_fn) and (len(requested_ids) > 1 or (not requested_ids and len(target_videos) > 1)):
+            batched_ids = requested_ids if requested_ids else [v.id for v in target_videos]
+            per_video_limit = max(3, math.ceil(max_total / len(batched_ids)) + 1)
+            raw_results = multi_fn(
+                cleaned_query,
+                workspace_id=workspace_id,
+                mode=mode,
+                video_ids=batched_ids,
+                per_video_limit=per_video_limit,
+                limit=max_total * 2,
+            )
+            batched_multi = True
         elif requested_ids and len(requested_ids) > 1:
             per_video_limit = max(3, math.ceil(max_total / len(requested_ids)) + 1)
             per_video_buckets: list[list[SearchResult]] = []
@@ -147,7 +188,6 @@ class MultiVideoEvidenceRetriever:
                 )
                 per_video_buckets.append(hits)
 
-            # Round-robin interleave so every selected video stays represented before truncation.
             max_bucket_len = max((len(b) for b in per_video_buckets), default=0)
             for idx in range(max_bucket_len):
                 for bucket in per_video_buckets:
@@ -161,7 +201,9 @@ class MultiVideoEvidenceRetriever:
                 video_id=None,
                 limit=max_total,
             )
+        search_ms = (time.perf_counter() - t_search_start) * 1000.0
 
+        t_post_start = time.perf_counter()
         deduped: list[SearchResult] = []
         seen_segments: set[int] = set()
         for result in raw_results:
@@ -215,6 +257,8 @@ class MultiVideoEvidenceRetriever:
 
         contributing_video_ids = [v.id for v in target_videos if v.id in contributing_set]
         non_contributing_video_ids = [v.id for v in target_videos if v.id not in contributing_set]
+        post_process_ms = (time.perf_counter() - t_post_start) * 1000.0
+        total_ms = (time.perf_counter() - t_total_start) * 1000.0
 
         return ScopedEvidenceBundle(
             workspace_id=workspace_id,
@@ -223,4 +267,11 @@ class MultiVideoEvidenceRetriever:
             evidence_items=evidence_items,
             contributing_video_ids=contributing_video_ids,
             non_contributing_video_ids=non_contributing_video_ids,
+            timing_breakdown=RetrievalTimingBreakdown(
+                video_lookup_ms=round(video_lookup_ms, 3),
+                search_ms=round(search_ms, 3),
+                post_process_ms=round(post_process_ms, 3),
+                total_ms=round(total_ms, 3),
+                batched_multi_video=batched_multi,
+            ),
         )

@@ -14,8 +14,28 @@ def render_library_tab(repository: VideoRepository) -> None:
     """Display stored videos, timestamped segments, and recent ingestion jobs."""
     st.subheader("Ingested Video Library (Neon PostgreSQL)")
 
+    selected_ws_id: str | None = None
+    list_ws = getattr(repository, "list_workspaces", None)
+    if callable(list_ws):
+        try:
+            workspaces = list_ws()
+        except VidScopeError as exc:
+            st.error(exc.message)
+            return
+        if workspaces:
+            ws_labels = {
+                ws.id: f"{ws.name} (Default)" if ws.is_default else ws.name
+                for ws in workspaces
+            }
+            selected_ws_id = st.selectbox(
+                "Library Workspace",
+                options=[ws.id for ws in workspaces],
+                format_func=lambda wid: ws_labels.get(wid, wid),
+                key="library_workspace_select",
+            )
+
     try:
-        videos = repository.list_videos(limit=50)
+        videos = repository.list_videos(workspace_id=selected_ws_id, limit=100)
         jobs = repository.list_ingestion_jobs(limit=20)
     except VidScopeError as exc:
         st.error(exc.message)

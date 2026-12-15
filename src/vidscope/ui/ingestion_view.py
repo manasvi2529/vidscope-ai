@@ -34,6 +34,30 @@ def _render_outcome(outcome: IngestionOutcome) -> None:
         )
 
 
+def _workspace_picker(pipeline: IngestionPipeline, *, key: str) -> str | None:
+    """Optional workspace selector defaulting cleanly when mocked or single-workspace."""
+    repo = getattr(pipeline, "_repository", None)
+    list_ws = getattr(repo, "list_workspaces", None)
+    if not callable(list_ws):
+        return None
+    try:
+        workspaces = list_ws()
+    except Exception:
+        return None
+    if not workspaces:
+        return None
+    labels = {
+        ws.id: f"{ws.name} (Default)" if ws.is_default else ws.name
+        for ws in workspaces
+    }
+    return st.selectbox(
+        "Target Workspace",
+        options=[ws.id for ws in workspaces],
+        format_func=lambda wid: labels.get(wid, wid),
+        key=key,
+    )
+
+
 def render_youtube_ingestion_tab(pipeline: IngestionPipeline) -> None:
     """Render the primary YouTube URL ingestion workflow with progress tracking."""
     st.subheader("Ingest YouTube Video URL")
@@ -46,12 +70,14 @@ def render_youtube_ingestion_tab(pipeline: IngestionPipeline) -> None:
             "YouTube Video URL",
             placeholder="https://www.youtube.com/watch?v=...",
         )
-        col_lang, col_overwrite = st.columns([3, 1])
+        col_lang, col_ws, col_overwrite = st.columns([2, 2, 1])
         with col_lang:
             langs_input = st.text_input(
                 "Preferred Transcript Languages (comma-separated)",
                 value="en, en-US, en-GB",
             )
+        with col_ws:
+            selected_ws_id = _workspace_picker(pipeline, key="yt_ingest_workspace")
         with col_overwrite:
             overwrite = st.checkbox("Re-ingest if exists", value=False)
         submitted = st.form_submit_button("Ingest Video", type="primary")
@@ -69,6 +95,7 @@ def render_youtube_ingestion_tab(pipeline: IngestionPipeline) -> None:
                 preferred = [x.strip() for x in langs_input.split(",") if x.strip()]
                 outcome = pipeline.ingest_youtube_url(
                     raw_url,
+                    workspace_id=selected_ws_id,
                     preferred_languages=preferred or None,
                     overwrite=overwrite,
                     on_progress=on_progress,
@@ -90,7 +117,7 @@ def render_fallback_upload_tab(pipeline: IngestionPipeline) -> None:
     st.subheader("Transcript File Upload Fallback")
     st.caption(
         "Use this when captions are disabled, unavailable, or restricted on YouTube. "
-        "Supported formats: `.srt`, `.vtt`, `.txt`, `.json`."
+        "Supported formats (max 5 MB): `.srt`, `.vtt`, `.txt`, `.json`."
     )
 
     with st.form("fallback_upload_form", clear_on_submit=False):
@@ -108,6 +135,7 @@ def render_fallback_upload_tab(pipeline: IngestionPipeline) -> None:
                 placeholder="https://www.youtube.com/watch?v=...",
             )
             language = st.text_input("Language Code (optional)", value="en")
+        selected_ws_id = _workspace_picker(pipeline, key="upload_ingest_workspace")
         overwrite = st.checkbox("Overwrite existing linked video", value=False)
         submitted = st.form_submit_button("Ingest Uploaded Transcript", type="primary")
 
@@ -128,6 +156,7 @@ def render_fallback_upload_tab(pipeline: IngestionPipeline) -> None:
                 outcome = pipeline.ingest_uploaded_transcript(
                     filename=uploaded_file.name,
                     raw_bytes=uploaded_file.getvalue(),
+                    workspace_id=selected_ws_id,
                     title=title,
                     channel=channel,
                     youtube_url=linked_url,

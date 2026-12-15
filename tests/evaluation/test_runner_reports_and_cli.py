@@ -459,3 +459,87 @@ def test_runner_retrieval_method_normalization_when_retrieval_omitted() -> None:
             components=[EvaluationComponent.ANSWER],
             retrieval_method=123,  # type: ignore[arg-type]
         )
+
+
+def test_runner_extracts_scoped_evidence_bundle_timing_breakdown_telemetry() -> None:
+    from vidscope.answering.evidence_retriever import RetrievalTimingBreakdown, ScopedEvidenceBundle
+    from vidscope.answering.models import EvidenceItem
+    from vidscope.db.repository import VideoSummary
+
+    ds = load_dataset(_GOLD_PATH)
+    ex1 = ds.examples[0]
+    vid_id = ex1.selected_video_ids[0]
+    seg_id = ex1.relevant_segment_ids[0]
+    summary = VideoSummary(
+        id=vid_id,
+        workspace_id="ws-live",
+        source_key=f"yt:{vid_id[:6]}",
+        youtube_id="aircAruvnKk",
+        source_type="youtube",
+        canonical_url="https://www.youtube.com/watch?v=aircAruvnKk",
+        title="Test Video",
+        channel="3Blue1Brown",
+        duration_sec=1140,
+        language="en",
+        transcript_type="manual_captions",
+        has_timestamps=True,
+        status="ready",
+        segment_count=286,
+        created_at_iso="2026-12-01T00:00:00Z",
+    )
+    bundle = ScopedEvidenceBundle(
+        workspace_id="ws-live",
+        selected_videos=[summary],
+        video_labels={vid_id: "Test Video"},
+        evidence_items=[
+            EvidenceItem(
+                evidence_id="E1",
+                segment_id=seg_id,
+                video_id=vid_id,
+                workspace_id="ws-live",
+                youtube_id="aircAruvnKk",
+                video_title="Test Video",
+                channel="3Blue1Brown",
+                cleaned_text="Test excerpt.",
+                start_sec=10.0,
+                end_sec=15.0,
+                score=0.9,
+                semantic_score=None,
+                keyword_score=0.9,
+                semantic_rank=None,
+                keyword_rank=1,
+                rrf_score=None,
+                match_source="keyword",
+                inclusion_reason="keyword #1",
+                timestamp_label="00:10",
+                timestamp_url="https://www.youtube.com/watch?v=aircAruvnKk&t=10s",
+            )
+        ],
+        contributing_video_ids=[vid_id],
+        non_contributing_video_ids=[],
+        timing_breakdown=RetrievalTimingBreakdown(
+            video_lookup_ms=20.0,
+            search_ms=110.5,
+            post_process_ms=12.0,
+            total_ms=142.5,
+            batched_multi_video=True,
+        ),
+    )
+
+    runner = UnifiedEvaluationRunner()
+    report = runner.evaluate(
+        ds,
+        example_ids=[ex1.example_id],
+        retrieval_results={ex1.example_id: bundle},
+        components=[EvaluationComponent.RETRIEVAL],
+        retrieval_method=SearchMode.KEYWORD,
+        workspace_id="ws-live",
+        require_verified_scope=True,
+        input_provenance=InputProvenanceType.ACTUAL_APPLICATION_OUTPUT,
+        telemetry_config=EvaluationTelemetryConfig(enabled=True),
+    )
+    assert report.telemetry.retrieval_latency.available is True
+    assert report.telemetry.retrieval_latency.sample_count == 1
+    assert report.telemetry.retrieval_latency.mean_ms == pytest.approx(142.5)
+    assert report.metadata.workspace_scope_provenance.scope_validated is True
+    assert report.metadata.workspace_scope_provenance.verified_workspace_id == "ws-live"

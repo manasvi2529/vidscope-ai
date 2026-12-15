@@ -33,6 +33,13 @@ from vidscope.knowledge.models import (
 )
 
 
+_PROVENANCE_PRECEDENCE: dict[ProvenanceType, int] = {
+    ProvenanceType.EXPLICIT: 0,
+    ProvenanceType.PARAPHRASED: 1,
+    ProvenanceType.MODEL_INFERRED: 2,
+}
+
+
 class KGSkipReason(str, Enum):
     """Explicit exclusion reasons for knowledge-graph evaluation batches."""
 
@@ -312,7 +319,14 @@ def kg_prediction_from_graph_dtos(
         vid_ids = list(
             dict.fromkeys(list(node.supporting_video_ids) + [ev.video_id for ev in node.evidence])
         )
-        prov = node.evidence[0].evidence_type if node.evidence else ProvenanceType.PARAPHRASED
+        prov = (
+            min(
+                (ev.evidence_type for ev in node.evidence),
+                key=lambda p: _PROVENANCE_PRECEDENCE.get(p, 99),
+            )
+            if node.evidence
+            else ProvenanceType.PARAPHRASED
+        )
         entities.append(
             KGPredictedEntity(
                 canonical_name=node.canonical_name,
@@ -576,8 +590,12 @@ class KGEvaluator:
         for forb_merge in spec.forbidden_merges:
             key_a = normalize_surface_name(forb_merge.name_a)
             key_b = normalize_surface_name(forb_merge.name_b)
+            allowed_merge_types = {forb_merge.node_type_a, forb_merge.node_type_b}
+            allowed_merge_type_values = {t.value for t in allowed_merge_types}
             # Detect via entity surface forms collapsed into one node OR explicit merge_decisions
             for pred_ent in pred.entities:
+                if pred_ent.node_type not in allowed_merge_types:
+                    continue
                 all_keys = {normalize_surface_name(pred_ent.canonical_name)} | {
                     normalize_surface_name(sf) for sf in pred_ent.surface_forms if sf
                 }
@@ -590,6 +608,9 @@ class KGEvaluator:
             else:
                 for dec in pred.merge_decisions:
                     if not isinstance(dec, dict) or not dec.get("merged_into_existing", False):
+                        continue
+                    dec_type = dec.get("node_type")
+                    if dec_type is not None and str(dec_type) not in allowed_merge_type_values:
                         continue
                     s_key = normalize_surface_name(str(dec.get("surface_name", "")))
                     c_key = normalize_surface_name(str(dec.get("canonical_name", "")))
@@ -633,6 +654,7 @@ class KGEvaluator:
                 )
 
         matched_pred_rel_indices: set[int] = set()
+        recorded_mismatch_indices: set[int] = set()
         matched_rels = 0
         direction_errors = 0
         type_mismatch_errors = 0
@@ -646,6 +668,8 @@ class KGEvaluator:
                 exp_rel.target_canonical_name, exp_rel.target_type, spec.expected_entities
             )
             best_rel_idx: int | None = None
+            candidate_reverse_idx: int | None = None
+            candidate_type_mismatch_idx: int | None = None
 
             for idx, pred_rel in enumerate(deduped_pred_rels):
                 if idx in matched_pred_rel_indices:
@@ -669,12 +693,28 @@ class KGEvaluator:
                 if forward_match and pred_rel.relationship_type == exp_rel.relationship_type:
                     best_rel_idx = idx
                     break
-                if reverse_match and pred_rel.relationship_type == exp_rel.relationship_type:
+                if (
+                    reverse_match
+                    and pred_rel.relationship_type == exp_rel.relationship_type
+                    and candidate_reverse_idx is None
+                    and idx not in recorded_mismatch_indices
+                ):
+                    candidate_reverse_idx = idx
+                elif (
+                    forward_match
+                    and pred_rel.relationship_type != exp_rel.relationship_type
+                    and candidate_type_mismatch_idx is None
+                    and idx not in recorded_mismatch_indices
+                ):
+                    candidate_type_mismatch_idx = idx
+
+            if best_rel_idx is None:
+                if candidate_reverse_idx is not None:
                     direction_errors += 1
-                    continue
-                if forward_match and pred_rel.relationship_type != exp_rel.relationship_type:
+                    recorded_mismatch_indices.add(candidate_reverse_idx)
+                elif candidate_type_mismatch_idx is not None:
                     type_mismatch_errors += 1
-                    continue
+                    recorded_mismatch_indices.add(candidate_type_mismatch_idx)
 
             if best_rel_idx is not None:
                 matched_pred_rel_indices.add(best_rel_idx)

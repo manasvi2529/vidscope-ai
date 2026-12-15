@@ -10,6 +10,8 @@ from vidscope.core.exceptions import TranscriptParseError
 from vidscope.ingestion.cleaner import clean_segments
 from vidscope.ingestion.models import TranscriptExtractionResult
 
+MAX_UPLOAD_BYTES = 5 * 1024 * 1024  # 5 MiB safety cap for transcript uploads
+
 _SRT_RANGE_RE = re.compile(
     r"^\s*(?P<start>(?:\d{1,2}:)?\d{1,2}:\d{2}[.,]\d{3})\s*-->\s*"
     r"(?P<end>(?:\d{1,2}:)?\d{1,2}:\d{2}[.,]\d{3})"
@@ -224,8 +226,21 @@ def _parse_txt(text: str) -> TranscriptExtractionResult:
 
 def parse_uploaded_transcript(filename: str, raw_bytes: bytes) -> TranscriptExtractionResult:
     """Parse an uploaded fallback transcript file (.srt, .vtt, .txt, .json)."""
-    ext = Path(filename).suffix.lower()
-    text = _decode_text_bytes(raw_bytes, filename)
+    safe_name = Path(filename or "").name.strip()
+    if not safe_name:
+        raise TranscriptParseError(
+            "Uploaded transcript filename is missing.",
+            hint="Provide a valid .srt, .vtt, .txt, or .json filename.",
+        )
+    if len(raw_bytes) > MAX_UPLOAD_BYTES:
+        raise TranscriptParseError(
+            f"Uploaded transcript file '{safe_name}' exceeds maximum allowed size of "
+            f"{MAX_UPLOAD_BYTES // (1024 * 1024)} MB.",
+            hint="Split large transcripts or upload plain subtitle cues under 5 MB.",
+        )
+
+    ext = Path(safe_name).suffix.lower()
+    text = _decode_text_bytes(raw_bytes, safe_name)
 
     if ext == ".srt":
         return _parse_srt(text)

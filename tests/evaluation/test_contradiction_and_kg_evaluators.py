@@ -603,3 +603,185 @@ def test_kg_production_adapters_empty_pending_missing_and_malformed_handling() -
             KGPrediction(example_id="KG-01", workspace_id="ws-evil"),
             workspace_id="ws-1",
         )
+
+
+def test_contradiction_candidate_priority_filtering_and_kg_hardening_fixes() -> None:
+    contra_ds = load_dataset(_CONTRA_PATH)
+    ex3 = next(ex for ex in contra_ds.examples if ex.example_id == "CONTRA-03")
+    cit_a = Citation(
+        citation_id="E1",
+        video_id=ex3.selected_video_ids[0],
+        video_title="Ch 1",
+        youtube_video_id="aircAruvnKk",
+        segment_id=1914,
+        start_sec=738.34,
+        end_sec=742.0,
+        cited_text="almost 13,000 knobs and dials",
+        timestamp_url=None,
+        display_label="[Ch 1]",
+    )
+    cit_b = Citation(
+        citation_id="E2",
+        video_id=ex3.selected_video_ids[1],
+        video_title="Ch 2",
+        youtube_video_id="IHZwWFHWa-w",
+        segment_id=2446,
+        start_sec=513.4,
+        end_sec=518.0,
+        cited_text="column vector",
+        timestamp_url=None,
+        display_label="[Ch 2]",
+    )
+    cit_noise = Citation(
+        citation_id="E3",
+        video_id=ex3.selected_video_ids[0],
+        video_title="Ch 1",
+        youtube_video_id="aircAruvnKk",
+        segment_id=9999,
+        start_sec=10.0,
+        end_sec=12.0,
+        cited_text="unrelated segment",
+        timestamp_url=None,
+        display_label="[Ch 1]",
+    )
+    mixed_report = ContradictionReport(
+        topic_or_question=ex3.question,
+        status=AnswerStatus.ANSWERED,
+        evidence_strength=EvidenceStrength.STRONG,
+        candidates=[
+            ContradictionCandidate(
+                candidate_id="rejected_noise",
+                claim_a="Noise claim",
+                claim_b="Noise claim B",
+                video_id_a=cit_noise.video_id,
+                video_id_b=cit_b.video_id,
+                source_video_a="Ch 1",
+                source_video_b="Ch 2",
+                start_sec_a=10.0,
+                end_sec_a=12.0,
+                start_sec_b=513.4,
+                end_sec_b=518.0,
+                timestamp_url_a=None,
+                timestamp_url_b=None,
+                excerpt_a=cit_noise.cited_text,
+                excerpt_b=cit_b.cited_text,
+                citation_a=cit_noise,
+                citation_b=cit_b,
+                conflict_explanation="Unrelated rejected candidate.",
+                label=ContradictionLabel.NOT_A_CONTRADICTION,
+                review_status=ReviewStatus.PENDING_REVIEW,
+            ),
+            ContradictionCandidate(
+                candidate_id="winning_candidate",
+                claim_a="Visualizes network weights as 13,000 knobs and dials.",
+                claim_b="Organizes all weights and biases into a single column vector.",
+                video_id_a=cit_a.video_id,
+                video_id_b=cit_b.video_id,
+                source_video_a="Ch 1",
+                source_video_b="Ch 2",
+                start_sec_a=738.34,
+                end_sec_a=742.0,
+                start_sec_b=513.4,
+                end_sec_b=518.0,
+                timestamp_url_a=None,
+                timestamp_url_b=None,
+                excerpt_a=cit_a.cited_text,
+                excerpt_b=cit_b.cited_text,
+                citation_a=cit_a,
+                citation_b=cit_b,
+                conflict_explanation="Different pedagogical framing.",
+                label=ContradictionLabel.DIFFERENT_PERSPECTIVES,
+                review_status=ReviewStatus.PENDING_REVIEW,
+            ),
+        ],
+    )
+    pred = contradiction_prediction_from_report("CONTRA-03", mixed_report)
+    assert pred.predicted_label == ContradictionLabel.DIFFERENT_PERSPECTIVES
+    assert pred.segment_ids_a == [1914]
+    assert pred.segment_ids_b == [2446]
+    assert 9999 not in pred.segment_ids_a
+
+    # KG provenance precedence (EXPLICIT beats MODEL_INFERRED regardless of evidence order)
+    kg_ds = load_dataset(_KG_PATH)
+    kg_eval = KGEvaluator()
+    ex1 = kg_ds.examples[0]
+    ev_inferred = KnowledgeEvidenceRecord(
+        workspace_id="ws-1",
+        video_id=ex1.selected_video_ids[0],
+        video_title="Ch 1",
+        segment_id=1768,
+        start_sec=172.5,
+        end_sec=175.0,
+        excerpt="Inferred summary.",
+        evidence_type=ProvenanceType.MODEL_INFERRED,
+    )
+    ev_explicit = KnowledgeEvidenceRecord(
+        workspace_id="ws-1",
+        video_id=ex1.selected_video_ids[0],
+        video_title="Ch 1",
+        segment_id=1768,
+        start_sec=172.5,
+        end_sec=175.0,
+        excerpt="Think of a neuron as a thing that holds a number.",
+        evidence_type=ProvenanceType.EXPLICIT,
+    )
+    dto_mixed = kg_prediction_from_graph_dtos(
+        "KG-01",
+        nodes=[
+            KnowledgeNodeDTO(
+                id="n1",
+                workspace_id="ws-1",
+                canonical_key="neuron",
+                canonical_name="Neuron",
+                node_type=NodeType.CONCEPT,
+                description="Neuron",
+                surface_forms=["Neuron"],
+                supporting_video_ids=[ex1.selected_video_ids[0]],
+                evidence=[ev_inferred, ev_explicit],
+            )
+        ],
+        edges=[],
+        workspace_id="ws-1",
+    )
+    assert dto_mixed.entities[0].provenance_type == ProvenanceType.EXPLICIT
+
+    # KG multi-edge type-mismatch fix on KG-04 (must not false-flag when exact edge follows later)
+    ex4 = next(ex for ex in kg_ds.examples if ex.example_id == "KG-04")
+    # Forbidden merge check ignores unrelated NodeType.PROCESS
+    unrelated_type_pred = KGPrediction(
+        example_id="KG-04",
+        entities=[
+            KGPredictedEntity(
+                canonical_name="Gradient Descent",
+                node_type=NodeType.PROCESS,  # Neither METHOD nor CONCEPT
+                surface_forms=["Gradient Descent", "Backpropagation"],
+                supporting_segment_ids=[2476],
+            )
+        ],
+        relationships=[
+            KGPredictedRelationship(
+                source_canonical_name="Gradient Descent",
+                source_type=NodeType.METHOD,
+                relationship_type="maximizes",  # Wrong type on one edge -> counted once
+                target_canonical_name="Cost Function",
+                target_type=NodeType.CONCEPT,
+                provenance_type=ProvenanceType.PARAPHRASED,
+                confidence_label=ConfidenceLabel.MEDIUM,
+                supporting_segment_ids=[2476],
+            ),
+            KGPredictedRelationship(
+                source_canonical_name="Backpropagation",
+                source_type=NodeType.METHOD,
+                relationship_type="computes",
+                target_canonical_name="Negative Gradient",
+                target_type=NodeType.TECHNICAL_TERM,
+                provenance_type=ProvenanceType.MODEL_INFERRED,
+                confidence_label=ConfidenceLabel.INFERRED_ONLY,
+                supporting_segment_ids=[2448, 2459, 2461],
+            ),
+        ],
+    )
+    res_fixed = kg_eval.evaluate_example(ex4, unrelated_type_pred)
+    assert res_fixed.forbidden_merge_violations == []
+    assert res_fixed.type_mismatch_count == 1
+    assert res_fixed.matched_relationship_count == 1

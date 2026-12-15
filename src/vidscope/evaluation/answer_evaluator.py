@@ -27,7 +27,7 @@ from collections.abc import Mapping, Sequence
 from enum import Enum
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from vidscope.answering.answer_engine import INSUFFICIENT_EVIDENCE_MESSAGE
 from vidscope.answering.citation_validator import extract_inline_evidence_ids
@@ -59,7 +59,18 @@ ANSWER_JUDGE_PROMPT_VERSION = "ans_judge_v1.0.0"
 _COMMA_NUMBER_RE = re.compile(r"(?<=\d),(?=\d{3}\b)")
 _NON_WORD_TOKEN_RE = re.compile(r"[^\w.%/-]+")
 _NUMBER_TOKEN_RE = re.compile(r"\b\d+(?:\.\d+)?%?\b")
-_NEGATION_WINDOW_TOKENS = frozenset({"not", "never", "no", "neither", "nor", "without", "cannot", "cant"})
+_CONTRACTION_EXPANSIONS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"\b(?:doesn['\u2019]t|don['\u2019]t|didn['\u2019]t)\b"), " does not "),
+    (re.compile(r"\b(?:isn['\u2019]t|aren['\u2019]t|wasn['\u2019]t|weren['\u2019]t)\b"), " is not "),
+    (re.compile(r"\b(?:hasn['\u2019]t|haven['\u2019]t|hadn['\u2019]t)\b"), " has not "),
+    (re.compile(r"\b(?:won['\u2019]t|wouldn['\u2019]t|shouldn['\u2019]t|couldn['\u2019]t)\b"), " will not "),
+    (re.compile(r"\b(?:can['\u2019]t|cannot)\b"), " cannot "),
+    (re.compile(r"\brather than\b"), " not "),
+    (re.compile(r"\binstead of\b"), " not "),
+)
+_NEGATION_WINDOW_TOKENS = frozenset(
+    {"not", "never", "no", "neither", "nor", "without", "cannot", "cant", "none", "absent"}
+)
 _STOPWORDS = frozenset(
     {
         "a",
@@ -151,6 +162,14 @@ class CitedEvidenceRecord(BaseModel):
         if not math.isfinite(num) or num < 0.0:
             raise ValueError(f"{info.field_name} must be finite and >= 0, got {value!r}.")
         return num
+
+    @model_validator(mode="after")
+    def _validate_timestamp_order(self) -> "CitedEvidenceRecord":
+        if self.start_sec is not None and self.end_sec is not None and self.end_sec < self.start_sec:
+            raise ValueError(
+                f"end_sec ({self.end_sec}) must be >= start_sec ({self.start_sec})."
+            )
+        return self
 
 
 class AnswerPrediction(BaseModel):
@@ -329,9 +348,11 @@ def _normalize_optional_workspace_id(workspace_id: str | None) -> str | None:
 
 
 def _normalize_lexical_text(text: str) -> str:
-    """Normalize casing, numeric separators, and whitespace conservatively."""
+    """Normalize casing, numeric separators, contractions, and whitespace conservatively."""
     normalized = unicodedata.normalize("NFKC", text or "").lower()
     normalized = _COMMA_NUMBER_RE.sub("", normalized)
+    for pattern, repl in _CONTRACTION_EXPANSIONS:
+        normalized = pattern.sub(repl, normalized)
     normalized = normalized.replace("\u2013", "-").replace("\u2014", "-")
     normalized = re.sub(r"[^\w.%/-]+", " ", normalized)
     normalized = re.sub(r"(?<!\w)[.%/-]+|[./-]+(?=\s|$)", " ", normalized)
@@ -372,8 +393,14 @@ def _match_lexical_fact(answer_text: str, raw_fact: str) -> bool:
     if not norm_fact or not norm_answer:
         return False
 
+    fact_words = norm_fact.split()
+    fact_negated = bool(set(fact_words) & _NEGATION_WINDOW_TOKENS)
+
     if norm_fact in norm_answer:
-        return True
+        pos = norm_answer.find(norm_fact)
+        prefix_words = norm_answer[:pos].split()
+        if fact_negated or not (set(prefix_words[-4:]) & _NEGATION_WINDOW_TOKENS):
+            return True
 
     fact_numbers = _NUMBER_TOKEN_RE.findall(norm_fact)
     fact_tokens = _extract_content_tokens(norm_fact)
@@ -384,10 +411,23 @@ def _match_lexical_fact(answer_text: str, raw_fact: str) -> bool:
     fact_token_set = set(fact_tokens)
     fact_num_set = set(fact_numbers)
 
+    non_inverted_tokens: set[str] = set()
+    non_inverted_nums: set[str] = set()
     for sentence in _sentence_slices(answer_text) or [answer_text]:
         norm_sent = _normalize_lexical_text(sentence)
+        sent_words = norm_sent.split()
+        if not fact_negated and (set(sent_words) & _NEGATION_WINDOW_TOKENS) and not (fact_token_set & _NEGATION_WINDOW_TOKENS):
+            # Guard against matching direct negations of positive required facts (prefix or infix verb negation)
+            match_indices = [i for i, w in enumerate(sent_words) if w in fact_token_set]
+            if match_indices:
+                span_lo = max(0, match_indices[0] - 4)
+                span_hi = min(len(sent_words), match_indices[-1] + 2)
+                if set(sent_words[span_lo:span_hi]) & _NEGATION_WINDOW_TOKENS:
+                    continue
         sent_tokens = set(_extract_content_tokens(norm_sent))
         sent_nums = set(_NUMBER_TOKEN_RE.findall(norm_sent))
+        non_inverted_tokens.update(sent_tokens)
+        non_inverted_nums.update(sent_nums)
         if fact_num_set and not fact_num_set.issubset(sent_nums):
             continue
         if len(fact_token_set & sent_tokens) >= min_required:
@@ -395,10 +435,8 @@ def _match_lexical_fact(answer_text: str, raw_fact: str) -> bool:
 
     # Allow multi-sentence full coverage only when ALL numeric values + >=85% of unique tokens match cleanly.
     if len(fact_tokens) >= 4:
-        ans_tokens = set(_extract_content_tokens(norm_answer))
-        ans_nums = set(_NUMBER_TOKEN_RE.findall(norm_answer))
         strict_multi = math.ceil(len(fact_token_set) * 0.85)
-        if (not fact_num_set or fact_num_set.issubset(ans_nums)) and len(fact_token_set & ans_tokens) >= strict_multi:
+        if (not fact_num_set or fact_num_set.issubset(non_inverted_nums)) and len(fact_token_set & non_inverted_tokens) >= strict_multi:
             return True
 
     return False
@@ -442,7 +480,7 @@ def _match_forbidden_claim(answer_text: str, forbidden_claim: str) -> bool:
             continue
 
         if not forbidden_starts_negative:
-            window_start = max(0, matched_index - 4)
+            window_start = max(0, matched_index - 6)
             preceding = set(sent_word_list[window_start:matched_index])
             if preceding & _NEGATION_WINDOW_TOKENS:
                 continue

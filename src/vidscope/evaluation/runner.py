@@ -585,6 +585,15 @@ class UnifiedEvaluationRunner:
         )
 
         # Gather measured input latencies only (never fabricated)
+        def _extract_item_latency(item: Any) -> float | None:
+            direct = getattr(item, "latency_ms", None)
+            if direct is not None:
+                return direct
+            breakdown = getattr(item, "timing_breakdown", None)
+            if breakdown is not None:
+                return getattr(breakdown, "total_ms", None)
+            return None
+
         def _extract_latencies(obj: Any) -> list[float | None]:
             if obj is None:
                 return []
@@ -594,7 +603,7 @@ class UnifiedEvaluationRunner:
                 vals = list(obj)
             else:
                 return []
-            return [getattr(v, "latency_ms", None) for v in vals]
+            return [_extract_item_latency(v) for v in vals]
 
         total_elapsed_ms = (time.perf_counter() - wall_start) * 1000.0
         telemetry = build_telemetry_snapshot(

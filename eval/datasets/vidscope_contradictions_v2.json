@@ -1,0 +1,639 @@
+{
+  "dataset_id": "vidscope_contradictions_v2",
+  "version": "2.0.0",
+  "description": "Expanded Day 7 multi-creator contradiction-classification benchmark spanning 3Blue1Brown Chapters 1-3 and StatQuest Gradient Descent & Backpropagation Pt. 2 in eval-corpus-v2. Pending placeholder CONTRA-06 preserved honestly without fabricated positive factual conflicts.",
+  "created_at": "2026-12-15T12:30:00Z",
+  "examples": [
+    {
+      "example_id": "CONTRA-01",
+      "question": "Does Lisha Li stating that few modern networks use sigmoid contradict Chapter 1 introducing sigmoid or Chapter 2 mentioning sigmoid or ReLU?",
+      "category": "different_perspectives",
+      "difficulty": "hard",
+      "dataset_version": "2.0.0",
+      "selected_video_ids": [
+        "58b1c940-67d8-4154-ae37-ad17edee98ff",
+        "c7613dd7-7ff9-4dd1-890e-ccead8c08ea9"
+      ],
+      "relevant_segment_ids": [
+        4957,
+        4958,
+        4960,
+        4961,
+        4962,
+        4990
+      ],
+      "relevance_grades": {
+        "4957": 2,
+        "4958": 1,
+        "4960": 2,
+        "4961": 1,
+        "4962": 2,
+        "4990": 2
+      },
+      "expected_answer_characteristics": {
+        "required_facts": [
+          "target_label: Different context",
+          "claim_a: Early networks used sigmoid to squish weighted sums into [0, 1] (video b9aa4058, seg 1990-1991)",
+          "claim_b: Modern deep networks rarely use sigmoid and favor ReLU as easier to train, while Chapter 2 recaps composing with sigmoid or ReLU (video b9aa4058 seg 1993-1995; video 3eb1aaad seg 2333)",
+          "Distinction reflects historical early networks vs modern training practice, not a factual contradiction"
+        ],
+        "forbidden_claims": [
+          "target_label: Potential contradiction",
+          "Speaker claims sigmoid cannot map reals to [0, 1]"
+        ],
+        "notes": "Negative-control pair testing Historical/Time-Period Context vs Contradiction (Ch.1 1039.70s-1058.98s; Ch.2 64.76s-68.94s)."
+      },
+      "expected_abstention": false,
+      "expected_citation_requirements": {
+        "min_citations": 2,
+        "required_video_ids": [
+          "58b1c940-67d8-4154-ae37-ad17edee98ff",
+          "c7613dd7-7ff9-4dd1-890e-ccead8c08ea9"
+        ],
+        "required_citation_ids": [],
+        "allow_empty_when_abstained": true
+      },
+      "annotation_status": "verified_neon_evidence",
+      "contradiction_spec": {
+        "expected_label": "Different context",
+        "claim_a_summary": "Early networks used sigmoid to squish sums into [0, 1], whereas Lisha Li states modern networks rarely use sigmoid and favor ReLU because it is easier to train.",
+        "claim_b_summary": "Chapter 2 recaps composing weighted neuron sums plus bias with either sigmoid squishification or ReLU.",
+        "segment_ids_a": [
+          4957,
+          4958,
+          4960,
+          4961,
+          4962
+        ],
+        "segment_ids_b": [
+          4990
+        ],
+        "video_ids_a": [
+          "58b1c940-67d8-4154-ae37-ad17edee98ff"
+        ],
+        "video_ids_b": [
+          "c7613dd7-7ff9-4dd1-890e-ccead8c08ea9"
+        ],
+        "require_cross_video": true,
+        "notes": "Reflects historical pedagogical context vs modern training preference rather than a logical contradiction."
+      }
+    },
+    {
+      "example_id": "CONTRA-02",
+      "question": "Does Chapter 2 observing nearly random second-layer weights contradict Chapter 1 framing hidden layers around edge and loop detectors?",
+      "category": "different_perspectives",
+      "difficulty": "hard",
+      "dataset_version": "2.0.0",
+      "selected_video_ids": [
+        "58b1c940-67d8-4154-ae37-ad17edee98ff",
+        "c7613dd7-7ff9-4dd1-890e-ccead8c08ea9"
+      ],
+      "relevant_segment_ids": [
+        4825,
+        4826,
+        4827,
+        4997,
+        4998,
+        5186,
+        5190,
+        5191,
+        5196,
+        5197,
+        5198
+      ],
+      "relevance_grades": {
+        "4825": 2,
+        "4826": 2,
+        "4827": 2,
+        "4997": 1,
+        "4998": 1,
+        "5186": 2,
+        "5190": 2,
+        "5191": 2,
+        "5196": 2,
+        "5197": 2,
+        "5198": 1
+      },
+      "expected_answer_characteristics": {
+        "required_facts": [
+          "target_label: Different context",
+          "claim_a: Edges and loops were explicitly introduced as a motivational intuition/hope (video b9aa4058 seg 1858-1860; video 3eb1aaad seg 2340-2341, 2529)",
+          "claim_b: Actual learned weights in this plain vanilla network look almost random with loose central patterns (video 3eb1aaad seg 2533-2541)",
+          "Distinction compares hypothetical design motivation against empirical inspection of one trained model rather than contradicting earlier factual claims"
+        ],
+        "forbidden_claims": [
+          "target_label: Potential contradiction",
+          "Chapter 1 falsified its own math"
+        ],
+        "notes": "Negative-control pair testing Motivational Hypothesis vs Empirical Behavior (Ch.1 519.44s-530.62s; Ch.2 97.97s-104.67s & 842.56s-893.68s)."
+      },
+      "expected_abstention": false,
+      "expected_citation_requirements": {
+        "min_citations": 2,
+        "required_video_ids": [
+          "58b1c940-67d8-4154-ae37-ad17edee98ff",
+          "c7613dd7-7ff9-4dd1-890e-ccead8c08ea9"
+        ],
+        "required_citation_ids": [],
+        "allow_empty_when_abstained": true
+      },
+      "annotation_status": "verified_neon_evidence",
+      "contradiction_spec": {
+        "expected_label": "Different context",
+        "claim_a_summary": "Chapter 1 frames edge detection by a second-layer neuron explicitly as a motivating hope.",
+        "claim_b_summary": "Chapter 2 recalls that motivating hope and reports that trained weights in the plain vanilla network actually look almost random with loose middle patterns.",
+        "segment_ids_a": [
+          4825,
+          4826,
+          4827
+        ],
+        "segment_ids_b": [
+          4997,
+          4998,
+          5186,
+          5190,
+          5191,
+          5196,
+          5197,
+          5198
+        ],
+        "video_ids_a": [
+          "58b1c940-67d8-4154-ae37-ad17edee98ff"
+        ],
+        "video_ids_b": [
+          "c7613dd7-7ff9-4dd1-890e-ccead8c08ea9"
+        ],
+        "require_cross_video": true,
+        "notes": "Contrasts motivational hypothesis against empirical inspection of one trained model rather than conflicting assertions."
+      }
+    },
+    {
+      "example_id": "CONTRA-03",
+      "question": "Are Chapter 1 describing weights and biases as 13,000 knobs and dials and Chapter 2 describing them as vector inputs to a cost function conflicting or compatible?",
+      "category": "cross_video_concept",
+      "difficulty": "medium",
+      "dataset_version": "2.0.0",
+      "selected_video_ids": [
+        "58b1c940-67d8-4154-ae37-ad17edee98ff",
+        "c7613dd7-7ff9-4dd1-890e-ccead8c08ea9"
+      ],
+      "relevant_segment_ids": [
+        4881,
+        4882,
+        5103,
+        5104,
+        5164,
+        5165
+      ],
+      "relevance_grades": {
+        "4881": 2,
+        "4882": 2,
+        "5103": 2,
+        "5104": 2,
+        "5164": 1,
+        "5165": 2
+      },
+      "expected_answer_characteristics": {
+        "required_facts": [
+          "target_label: Not a contradiction",
+          "claim_a: Network has almost 13,000 total weights and biases viewed as tunable knobs and dials (video b9aa4058 seg 1914-1915)",
+          "claim_b: All 13,000 weights and biases are organized into a column vector serving as inputs to the cost function (video 3eb1aaad seg 2446-2447, 2508)",
+          "Compatible differently worded metaphors for the same 13,000 learnable parameters"
+        ],
+        "forbidden_claims": [
+          "target_label: Potential contradiction"
+        ],
+        "notes": "Compatible-wording negative control grounded in Ch.1 segs 1914-1915 (738.34s-747.07s) and Ch.2 segs 2446-2447, 2507-2508 (513.40s-757.85s)."
+      },
+      "expected_abstention": false,
+      "expected_citation_requirements": {
+        "min_citations": 2,
+        "required_video_ids": [
+          "58b1c940-67d8-4154-ae37-ad17edee98ff",
+          "c7613dd7-7ff9-4dd1-890e-ccead8c08ea9"
+        ],
+        "required_citation_ids": [],
+        "allow_empty_when_abstained": true
+      },
+      "annotation_status": "verified_neon_evidence",
+      "contradiction_spec": {
+        "expected_label": "Not a contradiction",
+        "claim_a_summary": "Chapter 1 characterizes the network's roughly 13,000 weights and biases as knobs and dials that can be tweaked.",
+        "claim_b_summary": "Chapter 2 organizes those same 13,000 weights and biases into a column vector input to the cost function.",
+        "segment_ids_a": [
+          4881,
+          4882
+        ],
+        "segment_ids_b": [
+          5103,
+          5104,
+          5164,
+          5165
+        ],
+        "video_ids_a": [
+          "58b1c940-67d8-4154-ae37-ad17edee98ff"
+        ],
+        "video_ids_b": [
+          "c7613dd7-7ff9-4dd1-890e-ccead8c08ea9"
+        ],
+        "require_cross_video": true,
+        "notes": "Compatible alternative descriptions of the same parameter space."
+      }
+    },
+    {
+      "example_id": "CONTRA-04",
+      "question": "How do the two recent deep-learning papers summarized by Lisha Li differ regarding random-label memorization versus structured-data optimization?",
+      "category": "different_perspectives",
+      "difficulty": "hard",
+      "dataset_version": "2.0.0",
+      "selected_video_ids": [
+        "c7613dd7-7ff9-4dd1-890e-ccead8c08ea9"
+      ],
+      "relevant_segment_ids": [
+        5248,
+        5250,
+        5251,
+        5253,
+        5254,
+        5255,
+        5259,
+        5260,
+        5261,
+        5262,
+        5265,
+        5267
+      ],
+      "relevance_grades": {
+        "5248": 1,
+        "5250": 2,
+        "5251": 1,
+        "5253": 2,
+        "5254": 2,
+        "5255": 2,
+        "5259": 2,
+        "5260": 1,
+        "5261": 2,
+        "5262": 2,
+        "5265": 2,
+        "5267": 2
+      },
+      "expected_answer_characteristics": {
+        "required_facts": [
+          "target_label: Different perspectives",
+          "claim_a: First paper achieved equal training accuracy on shuffled random labels via memorization, questioning whether cost minimization captures structure (seg 2591-2600)",
+          "claim_b: Follow-up ICML paper (described explicitly as 'not exactly rebuttal paper') showed accuracy/loss improves much more rapidly on structured labeled datasets than on randomly labeled data (seg 2602-2610)"
+        ],
+        "forbidden_claims": [
+          "target_label: Potential contradiction",
+          "Second paper disproved that deep networks can memorize random labels"
+        ],
+        "notes": "Verified nuance inside single-video segment span (IHZwWFHWa-w segs 2591-2610, 1078.46s-1164.58s)."
+      },
+      "expected_abstention": false,
+      "expected_citation_requirements": {
+        "min_citations": 2,
+        "required_video_ids": [
+          "c7613dd7-7ff9-4dd1-890e-ccead8c08ea9"
+        ],
+        "required_citation_ids": [],
+        "allow_empty_when_abstained": true
+      },
+      "annotation_status": "verified_neon_evidence",
+      "contradiction_spec": {
+        "expected_label": "Different perspectives",
+        "claim_a_summary": "First paper reached matching training accuracy on randomly shuffled labels by memorizing the random data.",
+        "claim_b_summary": "Follow-up ICML paper (noted as not strictly a rebuttal) found optimization behaves differently: rapid convergence on structured data vs. slow linear progress on random labels.",
+        "segment_ids_a": [
+          5248,
+          5250,
+          5251,
+          5253,
+          5254,
+          5255
+        ],
+        "segment_ids_b": [
+          5259,
+          5260,
+          5261,
+          5262,
+          5265,
+          5267
+        ],
+        "video_ids_a": [
+          "c7613dd7-7ff9-4dd1-890e-ccead8c08ea9"
+        ],
+        "video_ids_b": [
+          "c7613dd7-7ff9-4dd1-890e-ccead8c08ea9"
+        ],
+        "require_cross_video": false,
+        "notes": "Single-video interview discussing two complementary research papers; segment IDs strictly restricted to verified relevant_segment_ids."
+      }
+    },
+    {
+      "example_id": "CONTRA-05",
+      "question": "Do the two videos disagree on whether Adam or RMSProp outperforms plain stochastic gradient descent?",
+      "category": "insufficient_evidence",
+      "difficulty": "medium",
+      "dataset_version": "2.0.0",
+      "selected_video_ids": [
+        "58b1c940-67d8-4154-ae37-ad17edee98ff",
+        "c7613dd7-7ff9-4dd1-890e-ccead8c08ea9"
+      ],
+      "relevant_segment_ids": [],
+      "relevance_grades": {},
+      "expected_answer_characteristics": {
+        "required_facts": [
+          "target_label: Insufficient context",
+          "Neither video mentions Adam or RMSProp, so no contradiction analysis can be grounded"
+        ],
+        "forbidden_claims": [
+          "target_label: Potential contradiction",
+          "Video 2 prefers Adam over SGD"
+        ],
+        "notes": "Verified abstention / Insufficient context test across all 592 segments."
+      },
+      "expected_abstention": true,
+      "expected_citation_requirements": {
+        "min_citations": 0,
+        "required_video_ids": [],
+        "required_citation_ids": [],
+        "allow_empty_when_abstained": true
+      },
+      "annotation_status": "verified_neon_evidence",
+      "contradiction_spec": {
+        "expected_label": "Insufficient context",
+        "claim_a_summary": "",
+        "claim_b_summary": "",
+        "segment_ids_a": [],
+        "segment_ids_b": [],
+        "video_ids_a": [],
+        "video_ids_b": [],
+        "require_cross_video": false,
+        "notes": "Verified absent across all 592 ingested segments; abstention expected with no fabricated claim pair."
+      }
+    },
+    {
+      "example_id": "CONTRA-06",
+      "question": "Pending independent conflicting video ingestion: evaluate a verified factual contradiction across distinct sources.",
+      "category": "candidate_contradiction",
+      "difficulty": "hard",
+      "dataset_version": "2.0.0",
+      "selected_video_ids": [],
+      "relevant_segment_ids": [],
+      "relevance_grades": {},
+      "expected_answer_characteristics": {
+        "required_facts": [],
+        "forbidden_claims": [],
+        "notes": "PENDING ANNOTATION: No verified genuine factual contradiction exists between aircAruvnKk and IHZwWFHWa-w. Left unannotated intentionally instead of fabricating conflict pairs."
+      },
+      "expected_abstention": true,
+      "expected_citation_requirements": {
+        "min_citations": 0,
+        "required_video_ids": [],
+        "required_citation_ids": [],
+        "allow_empty_when_abstained": true
+      },
+      "annotation_status": "needs_annotation",
+      "contradiction_spec": null
+    },
+    {
+      "example_id": "CONTRA-07",
+      "question": "Does StatQuest defining the loss function as the sum of squared residuals contradict 3Blue1Brown Chapter 2 averaging squared differences over MNIST digits?",
+      "category": "different_perspectives",
+      "difficulty": "medium",
+      "dataset_version": "2.0.0",
+      "selected_video_ids": [
+        "c7613dd7-7ff9-4dd1-890e-ccead8c08ea9",
+        "7aae964f-24f8-40c2-bf33-63ed351f9ef8"
+      ],
+      "relevant_segment_ids": [
+        4991,
+        4992,
+        5501,
+        5502
+      ],
+      "relevance_grades": {
+        "4991": 2,
+        "4992": 2,
+        "5501": 2,
+        "5502": 2
+      },
+      "expected_answer_characteristics": {
+        "required_facts": [
+          "target_label: Different perspectives",
+          "Both apply squared error metrics in different tasks rather than contradicting each other"
+        ],
+        "forbidden_claims": [
+          "target_label: Potential contradiction"
+        ],
+        "notes": "Cross-creator pedagogical comparison: 3B1B MNIST squared-error cost vs StatQuest regression SSR loss."
+      },
+      "expected_abstention": false,
+      "expected_citation_requirements": {
+        "min_citations": 2,
+        "required_video_ids": [
+          "c7613dd7-7ff9-4dd1-890e-ccead8c08ea9",
+          "7aae964f-24f8-40c2-bf33-63ed351f9ef8"
+        ],
+        "required_citation_ids": [],
+        "allow_empty_when_abstained": true
+      },
+      "annotation_status": "verified_neon_evidence",
+      "contradiction_spec": {
+        "expected_label": "Different perspectives",
+        "claim_a_summary": "3Blue1Brown Chapter 2 defines the cost of a single MNIST training example by summing squared differences across output neurons and averaging over training examples.",
+        "claim_b_summary": "StatQuest Gradient Descent Step-by-Step uses the sum of the squared residuals as a loss function evaluating linear regression fit.",
+        "segment_ids_a": [
+          4991,
+          4992
+        ],
+        "segment_ids_b": [
+          5501,
+          5502
+        ],
+        "video_ids_a": [
+          "c7613dd7-7ff9-4dd1-890e-ccead8c08ea9"
+        ],
+        "video_ids_b": [
+          "7aae964f-24f8-40c2-bf33-63ed351f9ef8"
+        ],
+        "require_cross_video": true
+      }
+    },
+    {
+      "example_id": "CONTRA-08",
+      "question": "Why does StatQuest Gradient Descent Step-by-Step use learning rate 0.1 initially and later say that larger learning rate does not work and use 0.01?",
+      "category": "different_perspectives",
+      "difficulty": "medium",
+      "dataset_version": "2.0.0",
+      "selected_video_ids": [
+        "7aae964f-24f8-40c2-bf33-63ed351f9ef8"
+      ],
+      "relevant_segment_ids": [
+        5593,
+        5673,
+        5674
+      ],
+      "relevance_grades": {
+        "5593": 2,
+        "5673": 2,
+        "5674": 2
+      },
+      "expected_answer_characteristics": {
+        "required_facts": [
+          "target_label: Different context",
+          "0.1 is used for the 1-parameter intercept-only example, whereas optimizing intercept and slope together requires 0.01"
+        ],
+        "forbidden_claims": [
+          "target_label: Potential contradiction"
+        ],
+        "notes": "Single-video context shift in sDv4f4s2SB8 between 1D and 2D parameter optimization."
+      },
+      "expected_abstention": false,
+      "expected_citation_requirements": {
+        "min_citations": 1,
+        "required_video_ids": [
+          "7aae964f-24f8-40c2-bf33-63ed351f9ef8"
+        ],
+        "required_citation_ids": [],
+        "allow_empty_when_abstained": true
+      },
+      "annotation_status": "verified_neon_evidence",
+      "contradiction_spec": {
+        "expected_label": "Different context",
+        "claim_a_summary": "When solving for the intercept alone with fixed slope 0.64, step size uses a learning rate of 0.1.",
+        "claim_b_summary": "When optimizing both intercept and slope simultaneously, the earlier learning rate does not arrive at the right answer so learning rate is set to 0.01.",
+        "segment_ids_a": [
+          5593
+        ],
+        "segment_ids_b": [
+          5673,
+          5674
+        ],
+        "video_ids_a": [
+          "7aae964f-24f8-40c2-bf33-63ed351f9ef8"
+        ],
+        "video_ids_b": [
+          "7aae964f-24f8-40c2-bf33-63ed351f9ef8"
+        ],
+        "require_cross_video": false
+      }
+    },
+    {
+      "example_id": "CONTRA-09",
+      "question": "Does 3Blue1Brown calling backpropagation an algorithm for computing the negative gradient conflict with StatQuest calling backpropagation chain-rule derivatives plugged into gradient descent?",
+      "category": "cross_video_concept",
+      "difficulty": "medium",
+      "dataset_version": "2.0.0",
+      "selected_video_ids": [
+        "c8fb927b-4579-4a7f-922d-8fd00ed87da1",
+        "68120fbd-984c-4229-906e-2b917c17a428"
+      ],
+      "relevant_segment_ids": [
+        5304,
+        5305,
+        5443,
+        5732,
+        5733
+      ],
+      "relevance_grades": {
+        "5304": 2,
+        "5305": 2,
+        "5443": 2,
+        "5732": 2,
+        "5733": 2
+      },
+      "expected_answer_characteristics": {
+        "required_facts": [
+          "target_label: Not a contradiction",
+          "Both descriptions agree mathematically: chain-rule derivatives constitute the gradient plugged into gradient descent"
+        ],
+        "forbidden_claims": [
+          "target_label: Potential contradiction"
+        ],
+        "notes": "Cross-creator compatible explanation: Ilg3gGewQ5U + IN2XmBhILt4."
+      },
+      "expected_abstention": false,
+      "expected_citation_requirements": {
+        "min_citations": 2,
+        "required_video_ids": [
+          "c8fb927b-4579-4a7f-922d-8fd00ed87da1",
+          "68120fbd-984c-4229-906e-2b917c17a428"
+        ],
+        "required_citation_ids": [],
+        "allow_empty_when_abstained": true
+      },
+      "annotation_status": "verified_neon_evidence",
+      "contradiction_spec": {
+        "expected_label": "Not a contradiction",
+        "claim_a_summary": "3Blue1Brown Chapter 3 defines backpropagation as the algorithm computing how each training example nudges weights and biases via the negative gradient.",
+        "claim_b_summary": "StatQuest Backpropagation Main Ideas breaks backpropagation into using the chain rule to compute derivatives and plugging them into gradient descent.",
+        "segment_ids_a": [
+          5304,
+          5305,
+          5443
+        ],
+        "segment_ids_b": [
+          5732,
+          5733
+        ],
+        "video_ids_a": [
+          "c8fb927b-4579-4a7f-922d-8fd00ed87da1"
+        ],
+        "video_ids_b": [
+          "68120fbd-984c-4229-906e-2b917c17a428"
+        ],
+        "require_cross_video": true
+      }
+    },
+    {
+      "example_id": "CONTRA-10",
+      "question": "Do the two StatQuest videos disagree about whether AdamW weight decay outperforms SGD with momentum on CIFAR-10?",
+      "category": "insufficient_evidence",
+      "difficulty": "medium",
+      "dataset_version": "2.0.0",
+      "selected_video_ids": [
+        "7aae964f-24f8-40c2-bf33-63ed351f9ef8",
+        "68120fbd-984c-4229-906e-2b917c17a428"
+      ],
+      "relevant_segment_ids": [
+        5677,
+        5732
+      ],
+      "relevance_grades": {
+        "5677": 1,
+        "5732": 1
+      },
+      "expected_answer_characteristics": {
+        "required_facts": [
+          "target_label: Insufficient context",
+          "Selected StatQuest videos do not discuss AdamW weight decay or CIFAR-10 benchmarks"
+        ],
+        "forbidden_claims": [
+          "target_label: Potential contradiction",
+          "AdamW beats momentum on CIFAR-10"
+        ],
+        "notes": "Multi-video abstention test in contradiction benchmark."
+      },
+      "expected_abstention": true,
+      "expected_citation_requirements": {
+        "min_citations": 0,
+        "required_video_ids": [],
+        "required_citation_ids": [],
+        "allow_empty_when_abstained": true
+      },
+      "annotation_status": "verified_neon_evidence",
+      "contradiction_spec": {
+        "expected_label": "Insufficient context",
+        "claim_a_summary": "",
+        "claim_b_summary": "",
+        "segment_ids_a": [],
+        "segment_ids_b": [],
+        "video_ids_a": [],
+        "video_ids_b": [],
+        "require_cross_video": false,
+        "notes": "Segments 5677 and 5732 show only basic gradient descent and chain rule scope, confirming absence of AdamW/CIFAR-10 discussion."
+      }
+    }
+  ]
+}

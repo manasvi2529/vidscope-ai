@@ -1,0 +1,22 @@
+# Reproducible Render Docker blueprint for VIDSCOPE AI
+# Requires external Neon PostgreSQL 18 (pgvector) + Gemini API key configured as secret env vars.
+services:
+  - type: web
+    name: vidscope-ai
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /_stcore/health
+    envVars:
+      - key: PORT
+        value: "8501"
+      - key: DATABASE_URL
+        sync: false
+      - key: GOOGLE_API_KEY
+        sync: false
+      - key: LOG_LEVEL
+        value: "INFO"
+      - key: GEMINI_EMBEDDING_MODEL
+        value: "gemini-embedding-001"
+      - key: GEMINI_GENERATION_MODEL
+        value: "gemini-3.5-flash"

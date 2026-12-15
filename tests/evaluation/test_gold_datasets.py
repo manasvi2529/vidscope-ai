@@ -353,3 +353,46 @@ def test_backfilled_typed_specs_and_vg13_timestamp_range_populated_cleanly() -> 
         assert ex.contradiction_spec is None
         assert len(ex.kg_spec.expected_entities) >= 2
 
+
+def test_v2_expanded_multi_creator_datasets_load_and_preserve_strict_provenance() -> None:
+    v2_specs = [
+        ("vidscope_gold_v2.json", "2.0.0", 20, 19, 1),
+        ("vidscope_contradictions_v2.json", "2.0.0", 10, 9, 1),
+        ("vidscope_kg_gold_v2.json", "2.0.0", 9, 8, 1),
+    ]
+    for filename, exp_ver, exp_total, exp_verified, exp_pending in v2_specs:
+        path = _DATASETS_DIR / filename
+        assert path.exists(), f"Missing v2 dataset: {path}"
+        assert inspect_dataset_version(path).version == exp_ver
+        ds = load_dataset(path)
+        assert ds.version == exp_ver
+        assert len(ds.examples) == exp_total
+        verified = [e for e in ds.examples if e.annotation_status == AnnotationStatus.VERIFIED_NEON_EVIDENCE]
+        pending = [e for e in ds.examples if e.annotation_status == AnnotationStatus.NEEDS_ANNOTATION]
+        assert len(verified) == exp_verified
+        assert len(pending) == exp_pending
+        for ex in ds.examples:
+            assert ex.dataset_version == exp_ver
+            assert ex.expected_citation_requirements.required_citation_ids == []
+
+    # Verify VG-19 timestamp expectation + VG-20 multi-creator abstention + CONTRA-07..10 + KG-07..09
+    gold_v2 = load_dataset(_DATASETS_DIR / "vidscope_gold_v2.json")
+    gold_map = {e.example_id: e for e in gold_v2.examples}
+    assert len(gold_map["VG-20"].selected_video_ids) == 5
+    assert gold_map["VG-20"].expected_abstention is True
+    assert gold_map["VG-20"].relevant_segment_ids == []
+    assert gold_map["VG-19"].expected_citation_requirements.expected_timestamp_range_sec == pytest.approx(
+        (1208.0, 1235.0)
+    )
+
+    contra_v2 = load_dataset(_DATASETS_DIR / "vidscope_contradictions_v2.json")
+    for cid in ("CONTRA-07", "CONTRA-08", "CONTRA-09", "CONTRA-10"):
+        ex = next(e for e in contra_v2.examples if e.example_id == cid)
+        assert ex.contradiction_spec is not None
+
+    kg_v2 = load_dataset(_DATASETS_DIR / "vidscope_kg_gold_v2.json")
+    for kid in ("KG-07", "KG-08", "KG-09"):
+        ex = next(e for e in kg_v2.examples if e.example_id == kid)
+        assert ex.kg_spec is not None
+        assert len(ex.kg_spec.expected_entities) >= 3
+
