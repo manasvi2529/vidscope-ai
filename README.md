@@ -4,7 +4,13 @@
 
 ---
 
-## 1. Problem Statement
+## 1. Project Overview
+
+**VIDSCOPE AI** is a workspace-isolated multi-video Retrieval-Augmented Generation (RAG), knowledge graph, and deterministic evaluation platform built with **Python**, **Streamlit**, **Neon PostgreSQL 18 (`pgvector`)**, **SQLAlchemy 2.0**, **Alembic**, and **Google Gemini**.
+
+---
+
+## 2. Problem Statement
 
 Conventional single-document RAG pipelines break down when researching multi-lecture or multi-creator video corpora:
 - Plain text chunking strips timestamps and source URLs, preventing frame-accurate verification.
@@ -14,12 +20,11 @@ Conventional single-document RAG pipelines break down when researching multi-lec
 
 ---
 
-## 2. Why VIDSCOPE AI Is Useful
+## 3. Main Differentiators
 
-VIDSCOPE AI treats every ingested lecture as **auditable, timestamped evidence** stored in PostgreSQL:
-- Every answer, cross-video comparison, contradiction candidate, knowledge graph edge, and research report claim is bound to persisted `transcript_segments.id` records and deep-linked YouTube timestamps (`?t=...`).
-- Strict **workspace isolation** keeps separate courses or evaluation corpora partitioned across relational foreign keys.
-- Offline **deterministic evaluation suites** (`v1.1.0` and `v2.0.0`) verify retrieval ranking, citation validity, abstention accuracy, and non-contradiction separation without relying on LLM-as-a-judge guesswork.
+- **Auditable Segment-Level Provenance:** Every answer, comparison point, contradiction candidate, knowledge graph edge, and research report claim resolves to persistent PostgreSQL `transcript_segments.id` records and timestamped YouTube URLs (`?t=...`).
+- **Workspace Isolation Enforced in SQL & Evaluators:** Composite `(id, workspace_id)` foreign keys protect graph integrity, retrieval queries filter `Video.workspace_id`, and strict evaluation mode rejects unverified raw inputs.
+- **Deterministic Offline Evaluation & Abstention Rigor:** Includes checksummed `v1.1.0` and `v2.0.0` datasets (`needs_annotation` preserved where conflicts are absent), quota-safe error handling, and transparent reporting without fabricated metrics.
 
 ---
 
@@ -60,13 +65,11 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for schema migrations (`0001`â€
 
 ---
 
-## 6. System Workflow
+## 6. RAG Pipeline, Hybrid Retrieval & Knowledge Graph
 
-1. **Ingest:** Submit a YouTube URL (or fallback file) scoped to a workspace; cleaned timestamped segments persist in Neon PostgreSQL with SHA-256 content deduplication.
-2. **Embed (when quota permits):** `TranscriptEmbeddingPipeline` indexes unembedded segments in batches with resumable failure tracking on rate limits or hard daily quota exhaustion.
-3. **Retrieve & Reason:** Select workspace/videos and query in Keyword, Semantic, or Hybrid mode; `MultiVideoEvidenceRetriever` deduplicates evidence with stage timing telemetry before synthesis and citation validation.
-4. **Graph & Report:** Incrementally extract provenance-tagged entities/edges into workspace graph tables and generate Markdown/HTML research briefs.
-5. **Evaluate:** Score offline bundles or live retrieval bundles against versioned gold datasets (`eval/datasets/`) via `python -m vidscope.evaluation.runner`.
+- **RAG Pipeline (`ingestion/` -> `answering/`):** Validates YouTube URLs or `.srt`/`.vtt`/`.txt`/`.json` uploads (<= 5 MiB), deduplicates segments per workspace via SHA-256, retrieves evidence through `MultiVideoEvidenceRetriever`, scores sufficiency (`SufficiencyEvaluator`), prompts Gemini with transient `E1..En` handles, validates every returned ID inside `CitationValidator`, and explicitly abstains when evidence is missing.
+- **Hybrid Retrieval (`retrieval/`):** Pairs 1536d L2-normalized `gemini-embedding-001` cosine HNSW search (`SemanticSearchService`) with relaxed quorum/IDF/bigram/window PostgreSQL 18 GIN full-text search (`KeywordSearchService` + `query_builder.py`, `simple` FTS config), merged via scale-invariant Reciprocal Rank Fusion (`fuse_rrf`) and batched SQL `ROW_NUMBER()` multi-video partitioning.
+- **Knowledge Graph & Cited Reports (`knowledge/`, `reports/`):** Extracts `explicit`, `paraphrased`, and `model_inferred` nodes and edges into PostgreSQL tables (`0004_knowledge_graph_reports`) protected by composite workspace foreign keys, renders an interactive SVG subgraph preview, and exports Markdown or XSS-escaped HTML briefs.
 
 ---
 
@@ -119,7 +122,11 @@ Open `http://localhost:8501`.
 
 ---
 
-## 11. Evaluation & Benchmark Instructions
+## 11. Evaluation Methodology & Benchmarks
+
+### Evaluation Methodology
+- Evaluates retrieval (`MRR`, `Recall@K`, `CappedRecall@K`, `Precision@K`, `nDCG@K`), citation fidelity, abstention accuracy, contradiction classification, and knowledge graph extraction deterministically offline (`UnifiedEvaluationRunner`) with SHA-256 dataset checksums and strict workspace-scope provenance validation.
+- Keeps frozen `v1.1.0` benchmarks on `Default Workspace` separated from 5-video multi-creator `v2.0.0` datasets on isolated `eval-corpus-v2`, marking unexecuted or quota-blocked runs transparently as `unavailable`.
 
 ```powershell
 # Run offline evaluation suite (zero API or DB calls)
@@ -172,7 +179,7 @@ See [docs/DEPLOYMENT_AND_TROUBLESHOOTING.md](docs/DEPLOYMENT_AND_TROUBLESHOOTING
 
 ## 14. Known Limitations
 
-- **Gemini Free Tier Embedding Quota:** On `eval-corpus-v2`, `900 / 1,178` transcript segments are embedded; `278` remain pending/failed until the Free Tier daily quota (`1,000` embed requests/day) resets or billing is enabled, so live Semantic/Hybrid `v2.0.0` benchmarks remain `unavailable`.
+- **Gemini Free Tier Embedding Quota:** On `eval-corpus-v2`, `950 / 1,178` transcript segments are completed (`228` remain failed/resumable in `Ilg3gGewQ5U` and `IHZwWFHWa-w`); live Semantic/Hybrid `v2.0.0` benchmarks remain blocked (`unavailable`) until the Gemini Free Tier `1,000` RPD limit resets or billing is enabled.
 - **Hosted YouTube Caption Blocking:** Cloud datacenter IPs may encounter YouTube rate limiting (`RequestBlocked`), making the `.srt`/`.vtt`/`.txt`/`.json` fallback uploader essential in production.
 - **Unannotated Positive Conflict Cases:** Neither 3Blue1Brown Chapters 1â€“3 nor the two StatQuest lectures contain genuine factual contradictions, so `VG-14` and `CONTRA-06` remain honestly marked `needs_annotation`.
 - **Lexical Answer Matching:** Deterministic `AnswerEvaluator` handles contractions and negation windows without an LLM, so deep semantic paraphrases still require optional opt-in LLM judging or human review.
@@ -181,19 +188,18 @@ See [docs/DEPLOYMENT_AND_TROUBLESHOOTING.md](docs/DEPLOYMENT_AND_TROUBLESHOOTING
 
 ## 15. Future Improvements
 
-- Complete the remaining `278` `eval-corpus-v2` embeddings after quota reset and publish live Semantic vs. Hybrid RRF `v2.0.0` comparison baselines.
+- Complete the remaining `228` `eval-corpus-v2` embeddings after quota reset (`~13:30:01+05:30`) and publish live Semantic vs. Hybrid RRF `v2.0.0` comparison baselines.
 - Add genuine curated positive-contradiction video pairs to resolve `CONTRA-06` and `VG-14`.
 - Run container smoke verification (`docker build` + `docker run`) and remote GitHub Actions CI upon repository push.
 
 ---
 
-## 16. Documentation Index
+## 16. Documentation & Final Release Reports
 
-- [System Architecture & Workflow](docs/ARCHITECTURE.md)
-- [Evaluation & Benchmark Guide](docs/EVALUATION.md)
-- [Deployment & Troubleshooting](docs/DEPLOYMENT_AND_TROUBLESHOOTING.md)
-- [Demo Script & Shot List](docs/DEMO_SCRIPT.md)
-- [Resume Bullets](docs/VIDSCOPE_RESUME_BULLETS.md)
-- [Portfolio & 20 Interview Q&As](docs/PORTFOLIO_AND_INTERVIEW_GUIDE.md)
-- [Day 9 Deployment & Validation Report](docs/DAY9_DEPLOYMENT_AND_VALIDATION_REPORT.md)
-- [Final Project Completion Report](docs/FINAL_PROJECT_COMPLETION_REPORT.md)
+- [Final Release Audit](FINAL_RELEASE_AUDIT.md)
+- [Day 7 Final Semantic & Hybrid Benchmark Report](DAY7_FINAL_SEMANTIC_HYBRID_BENCHMARK_REPORT.md)
+- [Final Testing & Reliability Report](FINAL_TESTING_AND_RELIABILITY_REPORT.md)
+- [Final Deployment Readiness Report](FINAL_DEPLOYMENT_READINESS_REPORT.md)
+- [Final Portfolio & 25-Q&A Interview Guide](FINAL_PORTFOLIO_AND_INTERVIEW_GUIDE.md)
+- [Final Project Completion Report](FINAL_PROJECT_COMPLETION_REPORT.md)
+- [System Architecture](docs/ARCHITECTURE.md) | [Evaluation Guide](docs/EVALUATION.md) | [Deployment Guide](docs/DEPLOYMENT_AND_TROUBLESHOOTING.md) | [Demo Script](docs/DEMO_SCRIPT.md)
